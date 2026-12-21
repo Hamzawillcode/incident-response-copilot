@@ -160,6 +160,9 @@ class DiagnosisRun:
     raw_answer: str = ""
     steps: list[dict[str, Any]] = field(default_factory=list)
     tool_calls: int = 0
+    llm_calls: int = 0
+    # Full tool results (the transcript keeps short views): the evaluation grades the evidence against them.
+    tool_results: list[dict[str, Any]] = field(default_factory=list)
     tokens: dict[str, int] = field(default_factory=lambda: {"prompt": 0, "output": 0, "total": 0})
     latency_seconds: float = 0.0
     error: str | None = None
@@ -169,6 +172,7 @@ class DiagnosisRun:
             "alert": self.alert, "model": self.model,
             "diagnosis": self.diagnosis.model_dump() if self.diagnosis else None,
             "raw_answer": self.raw_answer, "steps": self.steps, "tool_calls": self.tool_calls,
+            "llm_calls": self.llm_calls,
             "tokens": self.tokens, "latency_seconds": self.latency_seconds, "error": self.error,
         }
 
@@ -205,8 +209,10 @@ async def run_diagnosis(alert: str, *, agent: LlmAgent | None = None, on_step=No
                     emit({"type": "tool_call", "tool": part.function_call.name,
                           "args": dict(part.function_call.args or {})})
                 elif part.function_response:
+                    response = part.function_response.response
+                    run.tool_results.append({"tool": part.function_response.name, "response": response})
                     emit({"type": "tool_result", "tool": part.function_response.name,
-                          "result": summarise_result(part.function_response.response)})
+                          "result": summarise_result(response)})
                 elif part.text and part.thought:
                     emit({"type": "thought", "text": part.text.strip()})
                 elif part.text and part.text.strip():
@@ -301,6 +307,7 @@ def _add_usage(run: DiagnosisRun, event) -> None:
     usage = getattr(event, "usage_metadata", None)
     if usage is None or getattr(event, "partial", False):
         return
+    run.llm_calls += 1
     run.tokens["prompt"] += usage.prompt_token_count or 0
     run.tokens["output"] += (usage.candidates_token_count or 0) + (getattr(usage, "thoughts_token_count", 0) or 0)
     run.tokens["total"] += usage.total_token_count or 0

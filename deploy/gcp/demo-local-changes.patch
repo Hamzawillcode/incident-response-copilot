@@ -1,0 +1,56 @@
+diff --git a/.env.override b/.env.override
+index 809187d..368bab8 100644
+--- a/.env.override
++++ b/.env.override
+@@ -13,3 +13,6 @@
+ #LLM_BASE_URL=https://api.openai.com/v1
+ #LLM_MODEL=gpt-4o-mini
+ #OPENAI_API_KEY=<replace with API key>
++
++# Incident Response Copilot: pin images to the same release as the cloned code (tag 3.1.0)
++DEMO_VERSION=3.1.0
+diff --git a/src/otel-collector/otelcol-config-extras.yml b/src/otel-collector/otelcol-config-extras.yml
+index d677e98..812a1b6 100644
+--- a/src/otel-collector/otelcol-config-extras.yml
++++ b/src/otel-collector/otelcol-config-extras.yml
+@@ -31,3 +31,40 @@
+ #       exporters: [otlp_http/prometheus, debug, otlp_grpc/mybackend]           # repeat upstream exporters
+ #     logs:
+ #       exporters: [opensearch, debug, otlp_grpc/mybackend]                     # repeat upstream exporters
++
++# ---------------------------------------------------------------------------
++# Incident Response Copilot (Phase 0) - fix OpenSearch log mapping conflict.
++#
++# Problem: .NET structured-log templates turn placeholders into attributes, e.g.
++# cart logs "Overriding HTTP_PORTS '{http}' ..." with attribute http="8080".
++# If that is the first doc of the day, OpenSearch maps attributes.http as TEXT,
++# and every later log carrying http.request.method (an OBJECT path) is rejected:
++#   mapper_parsing_exception: Existing mapping for [attributes.http] must be of
++#   type object but found [text]
++# Fix: rename root-level *string* attributes whose names are OTel semantic-
++# convention namespaces to "<name>_value", so they can't collide.
++# ---------------------------------------------------------------------------
++processors:
++  transform/avoid_mapping_conflicts:
++    error_mode: ignore
++    log_statements:
++      - context: log
++        statements:
++          - set(log.attributes["http_value"], log.attributes["http"]) where IsString(log.attributes["http"])
++          - delete_key(log.attributes, "http") where IsString(log.attributes["http"])
++          - set(log.attributes["url_value"], log.attributes["url"]) where IsString(log.attributes["url"])
++          - delete_key(log.attributes, "url") where IsString(log.attributes["url"])
++          - set(log.attributes["server_value"], log.attributes["server"]) where IsString(log.attributes["server"])
++          - delete_key(log.attributes, "server") where IsString(log.attributes["server"])
++          - set(log.attributes["client_value"], log.attributes["client"]) where IsString(log.attributes["client"])
++          - delete_key(log.attributes, "client") where IsString(log.attributes["client"])
++          - set(log.attributes["network_value"], log.attributes["network"]) where IsString(log.attributes["network"])
++          - delete_key(log.attributes, "network") where IsString(log.attributes["network"])
++          - set(log.attributes["error_value"], log.attributes["error"]) where IsString(log.attributes["error"])
++          - delete_key(log.attributes, "error") where IsString(log.attributes["error"])
++
++service:
++  pipelines:
++    logs:
++      # Arrays are REPLACED on merge, so repeat the upstream processors first.
++      processors: [resource_detection, memory_limiter, transform/sanitize_logs, transform/avoid_mapping_conflicts]

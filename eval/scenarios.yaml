@@ -1,0 +1,204 @@
+# Evaluation dataset (Week 5): one entry per scenario.
+#
+# Ground truth comes from fault injection: the harness switches ONE fault on in the demo's
+# settings file (flagd), waits for symptoms, sends the SAME neutral alert to every system, and
+# compares the answers with the labels below. A no-fault scenario sends the same alert with
+# nothing broken (false-alarm handling).
+#
+#   flag / variant / targeting   what the harness injects (null flag = no fault)
+#   soak_minutes                 wait after injecting, so symptoms are visible
+#   expected_incident            true for faults, false for no-fault
+#   expected_root_causes         acceptable root-cause services (a set: some faults have two
+#                                defensible answers, e.g. the queue or its slow consumer)
+#   expected_failure_types       acceptable failure types (Diagnosis.failure_type values)
+#   split                        dev = used while building the prompts (D-514..D-517);
+#                                test = held out; the headline numbers come from test only
+#
+# A proposed fix is scored automatically: rollback_config(service) is correct when it would
+# switch the injected fault off (copilot.actions.remediation's service -> settings mapping).
+#
+# Not included: failedReadinessProbe (Kubernetes only), aiRunawayAgent / aiSlowResponse (the
+# demo's agent services are not deployed here), emitRawPii (not a failure).
+
+settings:
+  # Same alert for every scenario, fault or not: it names no service and no symptom type, so a
+  # system cannot get the answer from the alert.
+  alert: >-
+    ALERT (on-call page): the shop looks degraded in the last few minutes.
+    Investigate and find the root cause, or report that there is no incident.
+  # Minutes with every fault off before the next injection. The agents read 15-minute windows,
+  # so a shorter cool-down lets the previous fault leak into the next scenario's window.
+  cooldown_minutes: 15
+  seed: 42
+
+scenarios:
+  # ------------------------------------------------------------------ dev (tuned on) ---
+  - id: payment_failure_50
+    description: Half of the payment charge calls fail.
+    split: dev
+    flag: paymentFailure
+    variant: "50%"
+    soak_minutes: 4
+    expected_incident: true
+    expected_root_causes: [payment]
+    expected_failure_types: [errors]
+
+  - id: payment_failure_25
+    description: A quarter of the payment charge calls fail (fewer errors, same cause).
+    split: dev
+    flag: paymentFailure
+    variant: "25%"
+    soak_minutes: 5
+    expected_incident: true
+    expected_root_causes: [payment]
+    expected_failure_types: [errors]
+
+  - id: no_fault_dev
+    description: Nothing is broken; only the normal background noise.
+    split: dev
+    flag: null
+    soak_minutes: 4
+    expected_incident: false
+    expected_root_causes: [none]
+    expected_failure_types: [none]
+
+  # ------------------------------------------------------------- test (held out) ---
+  - id: payment_unreachable
+    description: Checkout cannot reach the payment service (bad address).
+    split: test
+    flag: paymentUnreachable
+    variant: "on"
+    soak_minutes: 4
+    expected_incident: true
+    expected_root_causes: [payment]
+    expected_failure_types: [unavailable, errors]
+
+  - id: product_catalog_failure
+    description: Lookups of one product (OLJCESPC7Z) fail; all other products work.
+    split: test
+    flag: productCatalogFailure
+    variant: "off"
+    targeting: {"if": [{"==": [{"var": "product_id"}, "OLJCESPC7Z"]}, "on", "off"]}
+    soak_minutes: 5
+    expected_incident: true
+    expected_root_causes: [product-catalog]
+    expected_failure_types: [errors]
+
+  - id: product_catalog_lock_contention
+    description: Lock contention on the product catalog database slows product lookups.
+    split: test
+    flag: productCatalogLockContention
+    variant: "on"
+    soak_minutes: 5
+    expected_incident: true
+    expected_root_causes: [product-catalog, astronomy-db]
+    expected_failure_types: [latency, resource]
+
+  - id: recommendation_cache_failure
+    description: The recommendation cache grows without bound (memory leak, rising latency).
+    split: test
+    flag: recommendationCacheFailure
+    variant: "on"
+    soak_minutes: 10
+    expected_incident: true
+    expected_root_causes: [recommendation]
+    expected_failure_types: [resource, latency]
+
+  - id: ad_failure
+    description: The ad service fails GetAds requests.
+    split: test
+    flag: adFailure
+    variant: "on"
+    soak_minutes: 4
+    expected_incident: true
+    expected_root_causes: [ad]
+    expected_failure_types: [errors]
+
+  - id: ad_high_cpu
+    description: The ad service burns CPU, so its requests slow down.
+    split: test
+    flag: adHighCpu
+    variant: "on"
+    soak_minutes: 5
+    expected_incident: true
+    expected_root_causes: [ad]
+    expected_failure_types: [resource, latency]
+
+  - id: ad_manual_gc
+    description: The ad service runs repeated full garbage collections (latency spikes).
+    split: test
+    flag: adManualGc
+    variant: "on"
+    soak_minutes: 5
+    expected_incident: true
+    expected_root_causes: [ad]
+    expected_failure_types: [resource, latency]
+
+  - id: cart_failure
+    description: Half of the cart operations fail.
+    split: test
+    flag: cartFailure
+    variant: "50%"
+    soak_minutes: 4
+    expected_incident: true
+    expected_root_causes: [cart]
+    expected_failure_types: [errors]
+
+  - id: email_memory_leak
+    description: The email service leaks memory on every confirmation it sends.
+    split: test
+    flag: emailMemoryLeak
+    variant: "1000x"
+    soak_minutes: 10
+    expected_incident: true
+    expected_root_causes: [email]
+    expected_failure_types: [resource, latency]
+
+  - id: image_slow_load
+    description: Product images are delayed by 5 seconds at the proxy.
+    split: test
+    flag: imageSlowLoad
+    variant: "5sec"
+    soak_minutes: 5
+    expected_incident: true
+    expected_root_causes: [image-provider, frontend-proxy, frontend]
+    expected_failure_types: [latency]
+
+  - id: intl_shipping_slowdown
+    description: Shipping quotes for international addresses take 5 seconds.
+    split: test
+    flag: intlShippingSlowdown
+    variant: "5sec"
+    soak_minutes: 5
+    expected_incident: true
+    expected_root_causes: [shipping]
+    expected_failure_types: [latency]
+
+  - id: kafka_queue_problems
+    description: The orders queue is flooded while a consumer slows down (consumer lag).
+    split: test
+    flag: kafkaQueueProblems
+    variant: "on"
+    soak_minutes: 6
+    expected_incident: true
+    expected_root_causes: [kafka, fraud-detection]
+    expected_failure_types: [queue_lag]
+
+  - id: flood_homepage
+    description: The load generator floods the home page with requests.
+    split: test
+    flag: loadGeneratorFloodHomepage
+    variant: "on"
+    soak_minutes: 4
+    expected_incident: true
+    expected_root_causes: [load-generator, frontend-proxy, frontend]
+    expected_failure_types: [traffic_spike]
+
+  - id: no_fault_test
+    description: Nothing is broken (held-out copy of the false-alarm check).
+    split: test
+    flag: null
+    soak_minutes: 4
+    expected_incident: false
+    expected_root_causes: [none]
+    expected_failure_types: [none]

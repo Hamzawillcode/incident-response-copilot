@@ -1,0 +1,7 @@
+# Everything stays out of the image except what the Dockerfile copies.
+*
+!pyproject.toml
+!copilot
+!service
+**/__pycache__
+**/*.pyc

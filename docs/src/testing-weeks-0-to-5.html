@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How we tested it — Weeks 0–5</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 18mm 15mm; }
+  :root { --ink:#1d2330; --muted:#5b6475; --line:#d9dee7; --accent:#2f5bd3; --accent-soft:#eaf0ff; --warn:#a25a00; --warn-soft:#fff4e5; --ok:#1f7a45; --ok-soft:#e8f6ee; --bad:#b42318; --bad-soft:#fdecea; --code:#f4f6fa; --purple:#6d3fd6; --purple-soft:#f1ebff; --teal:#0f7b75; --teal-soft:#e4f5f3; }
+  html { background:#fff; }
+  body { font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; color:var(--ink); font-size:10.1pt; line-height:1.47; margin:0; background:#fff; }
+  h1 { font-size:22pt; margin:0 0 6pt; }
+  h2 { font-size:15pt; margin:20pt 0 6pt; padding-bottom:4pt; border-bottom:2px solid var(--accent); break-after:avoid; }
+  h3 { font-size:11.5pt; margin:13pt 0 4pt; break-after:avoid; }
+  p { margin:5pt 0; }
+  ul, ol { margin:4pt 0 6pt; padding-left:18pt; }
+  li { margin:2pt 0; }
+  code, pre { font-family: "SF Mono", Menlo, Consolas, monospace; font-size:8.4pt; }
+  code { background:var(--code); padding:0.5pt 3pt; border-radius:3px; }
+  pre { background:var(--code); border:1px solid var(--line); border-radius:5px; padding:7pt 9pt; white-space:pre-wrap; word-break:break-word; margin:5pt 0 8pt; break-inside:avoid; }
+  pre code { background:none; padding:0; }
+  pre.term { background:#141a26; color:#dfe6f3; border-color:#141a26; font-size:7.8pt; }
+  pre.term .a { color:#8fb4ff; } pre.term .o { color:#7fd6a4; } pre.term .x { color:#ffcf70; } pre.term .m { color:#8a93a6; }
+  table { width:100%; border-collapse:collapse; margin:5pt 0 9pt; font-size:8.7pt; }
+  th, td { border:1px solid var(--line); padding:3.2pt 5pt; text-align:left; vertical-align:top; }
+  th { background:#f1f4f9; font-weight:600; }
+  tr { break-inside:avoid; }
+  td.blank { color:#b0b6c2; }
+  td.yes { color:var(--ok); font-weight:600; } td.no { color:var(--bad); font-weight:600; }
+  figure { margin:8pt 0 12pt; break-inside:avoid; }
+  figure img { width:100%; border:1px solid var(--line); border-radius:4px; display:block; }
+  figcaption { font-size:8.6pt; color:var(--muted); margin-top:3pt; }
+  .page-break { break-before:page; }
+  .cover { height:250mm; display:flex; flex-direction:column; justify-content:center; }
+  .cover .kicker { color:var(--accent); font-weight:700; letter-spacing:1.5px; text-transform:uppercase; font-size:9.5pt; }
+  .cover h1 { font-size:30pt; line-height:1.1; margin:8pt 0 10pt; }
+  .cover .sub { font-size:13pt; color:var(--muted); max-width:155mm; }
+  .cover table { width:auto; margin-top:22pt; font-size:9.5pt; }
+  .cover td { border:none; padding:2pt 14pt 2pt 0; }
+  .cover td:first-child { color:var(--muted); }
+  .callout { border-left:4px solid var(--accent); background:var(--accent-soft); padding:6pt 9pt; margin:7pt 0; border-radius:0 4px 4px 0; break-inside:avoid; }
+  .callout.warn { border-color:var(--warn); background:var(--warn-soft); }
+  .callout.ok { border-color:var(--ok); background:var(--ok-soft); }
+  .callout > b:first-child { display:block; margin-bottom:2pt; }
+  .pending { color:var(--warn); font-weight:700; }
+  .muted { color:var(--muted); }
+  .toc { columns:2; column-gap:18pt; font-size:9.6pt; }
+  .qa dt { font-weight:700; margin-top:8pt; break-after:avoid; }
+  .qa dd { margin:2pt 0 0 0; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:10pt; }
+  .card { border:1px solid var(--line); border-radius:6px; padding:6pt 9pt; break-inside:avoid; }
+  .card h4 { margin:0 0 3pt; font-size:10pt; }
+  svg text { font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <div class="kicker">Incident Response Copilot · Weeks 0–5</div>
+  <h1>How we tested it</h1>
+  <div class="sub">Every part of the copilot, from the first metrics tool to the evaluation, and how we checked that it works. In easy words, with the real numbers, the bugs the tests found, and what is still untested.</div>
+  <table>
+    <tr><td>Date</td><td>28 November 2026 · updated 21 December 2026</td></tr>
+    <tr><td>Automated tests today</td><td><b>734</b>: 698 unit tests, 23 database tests, 13 live tests</td></tr>
+    <tr><td>Real-world checks</td><td>9 live incident runs with Gemini (Week 4) · search measured on 28 questions (Week 3) · the evaluation: 70 runs on 14 held-out faults, agents vs. baselines (Week 5)</td></tr>
+    <tr><td>Measured</td><td>Root cause right in 8 of 13 held-out faults for each LLM version, 1 of 13 for the baselines. One run per fault (free-tier quota), so the 95 % interval is wide: 35–82 %.</td></tr>
+  </table>
+</section>
+
+<section class="page-break">
+<h2>Contents</h2>
+<ol class="toc">
+  <li>The idea in one minute: four levels of testing</li>
+  <li>The tricks that make it possible</li>
+  <li>The map: every component and how it was tested</li>
+  <li>Week 0: the environment</li>
+  <li>Week 1: the Prometheus metrics tool</li>
+  <li>Week 1b: logs, traces and the flag filter</li>
+  <li>Week 2: the diagnosis agent and the detector</li>
+  <li>Week 3: the knowledge base and search</li>
+  <li>Week 4: the agent team and human approval</li>
+  <li>Week 5: the evaluation harness</li>
+  <li>Lessons: what testing taught us</li>
+  <li>What is not tested yet</li>
+  <li>Interview questions about testing</li>
+  <li>How to run each level</li>
+</ol>
+
+<h2>1. The idea in one minute: four levels of testing</h2>
+<p>An AI copilot is hard to test for three reasons:</p>
+<ul>
+  <li>it reads <b>live systems</b> whose numbers change every second;</li>
+  <li>it calls an <b>AI model</b> that costs money, has rate limits and answers a little differently every time;</li>
+  <li>it can <b>change things</b> (a rollback), so a careless test could break the real shop.</li>
+</ul>
+<p>So we test on four levels, from cheap and fake to expensive and real. Each level catches bugs the others miss.</p>
+<table>
+  <thead><tr><th style="width:17%">Level</th><th>What is real</th><th>What is faked</th><th style="width:15%">Cost</th><th style="width:15%">When it runs</th><th style="width:8%">Count</th></tr></thead>
+  <tr><td><b>1. Unit tests</b></td><td>our code, and Google ADK's real agent loop</td><td>the network (recorded answers), the AI model (a script), the embedder, the database</td><td>free; all 694 take about 3 seconds</td><td>after every change, and in CI</td><td>694</td></tr>
+  <tr><td><b>2. Database tests</b></td><td>a real Postgres with pgvector</td><td>nothing. Each test gets its own private schema, which is deleted afterwards</td><td>free; seconds</td><td>when <code>kb-postgres</code> runs (skipped otherwise)</td><td>23</td></tr>
+  <tr><td><b>3. Live tests</b></td><td>the running shop's Prometheus, Jaeger and OpenSearch</td><td>nothing</td><td>free; needs the demo running</td><td>when the demo runs (skipped otherwise)</td><td>13</td></tr>
+  <tr><td><b>4. Live runs and measurements</b></td><td>everything, including Gemini and real injected faults</td><td>nothing</td><td>model quota; minutes to hours</td><td>by hand, on purpose</td><td>9 runs, 28 queries, 1 eval run</td></tr>
+</table>
+<div class="callout"><b>Testing is not the same as evaluation</b>A <b>test</b> answers "does the code do what I meant?" The answer is yes or no, the same every time. An <b>evaluation</b> answers "how often is the AI right?" The answer is a percentage with an error bar. Levels 1–3 are tests. Level 4 is where measurement and evaluation live.</div>
+
+<h2 style="break-before:page">2. The tricks that make it possible</h2>
+<table>
+  <thead><tr><th style="width:22%">Trick</th><th>What it means, in easy words</th><th style="width:22%">First used</th></tr></thead>
+  <tr><td><b>Record and replay</b></td><td>Run each tool once against the real backends and save the exact request and the exact answer to a file (<code>tests/fixtures/</code>). Tests then play those answers back. So the tests use <i>real</i> data but never need the shop running.</td><td>Week 1 (10 real Prometheus queries)</td></tr>
+  <tr><td><b>Network blocker</b></td><td>In unit tests, any attempt to reach the network fails the test. A test cannot pass by accident just because the demo happened to be running on the laptop.</td><td>Week 1b</td></tr>
+  <tr><td><b>Fake AI model</b> (<code>ScriptedLlm</code>)</td><td>A pretend model that plays back a fixed script: "call get_service_health", then "call get_traces", then "here is my answer". ADK's real loop runs around it and calls our real tools. Free, instant and the same every time.</td><td>Week 2</td></tr>
+  <tr><td><b>Fake embedder</b></td><td>The same idea for Gemini embeddings: a fake client that returns fixed vectors, so search can be tested without the API.</td><td>Week 3</td></tr>
+  <tr><td><b>Private database schema</b></td><td>Each database test makes its own empty area in Postgres and deletes it afterwards. Tests never touch the real knowledge base or each other.</td><td>Week 3</td></tr>
+  <tr><td><b>Auto-skip</b></td><td>Database and live tests first check whether their backend answers. If it does not, they are skipped, not failed, so the unit tests still pass on any machine.</td><td>Week 1</td></tr>
+  <tr><td><b>Invariant tests</b></td><td>A rule that must hold for <i>every</i> recorded answer, for example "no feature-flag text in any tool output". A second check proves the recordings really contain flag data, so the rule cannot pass on empty input.</td><td>Week 1b</td></tr>
+  <tr><td><b>Hostile input (fuzzing)</b></td><td>Feed the tools strange input (newlines, huge numbers, query-injection attempts) and check that they return a clean error and never crash.</td><td>Week 1b</td></tr>
+  <tr><td><b>Fault injection</b></td><td>Switch on a real fault in the shop with a feature flag, so we <i>know</i> the right answer. This is how we get ground truth for live runs and the evaluation.</td><td>Week 2</td></tr>
+</table>
+</section>
+
+<section>
+<h2>3. The map: every component and how it was tested</h2>
+<p>The test counts are today's numbers per test file. Some files grew in later weeks.</p>
+<table>
+  <thead><tr><th style="width:5%">Wk</th><th style="width:17%">Component</th><th style="width:27%">How it was tested</th><th>What is proven</th><th style="width:20%">Not proven yet</th></tr></thead>
+  <tr><td>0</td><td>Demo environment (28 containers, telemetry)</td><td>A checklist with evidence for every line</td><td>All containers healthy; traces, metrics and logs flowing; normal noise measured</td><td>—</td></tr>
+  <tr><td>1</td><td>Prometheus tool <code>query_metrics</code></td><td>Record and replay: 79 unit + 4 live</td><td>Read-only; flags hidden; every error becomes a clean message</td><td>—</td></tr>
+  <tr><td>1b</td><td><code>search_logs</code>, <code>get_traces</code>, the shared flag filter</td><td>Recorded answers (incl. 4 real faults), invariants, fuzzing: 68 + 63 + 45 unit, 98 security, 6 live</td><td>No flag leak in any of the 30 recordings or across 15 live services; only one file talks HTTP</td><td>—</td></tr>
+  <tr><td>2</td><td>Diagnosis agent</td><td>Fake model drives the real ADK loop: 32 unit</td><td>Only its 5 read tools; a call budget; bad answers reported, not crashing</td><td>How often Gemini alone names the cause</td></tr>
+  <tr><td>2</td><td>Health tools</td><td>33 unit + 3 live</td><td>Merging the signals; thresholds; flags hidden</td><td>—</td></tr>
+  <tr><td>2</td><td>Detector (the alarm)</td><td>State-machine tests: 11 unit; a real dry run with a fault</td><td>Fires after 2 minutes; one alert per incident; cool-down</td><td>Latency faults (version 2)</td></tr>
+  <tr><td>3</td><td>Knowledge base and search tools</td><td>46 + 31 + 19 + 28 unit, 20 database; search measured with real Gemini embeddings</td><td>Right document in the top 3 for all 28 test questions</td><td>Whether knowledge makes the agent more accurate</td></tr>
+  <tr><td>4</td><td>Agent team, reviewer, approval, Postgres state, tracing</td><td>17 + 23 + 10 + 39 unit, 3 database; 9 live runs with Gemini</td><td>Every finished diagnosis of the payment fault right; false alarm handled; nothing changed without a human</td><td>Accuracy across many fault types</td></tr>
+  <tr><td>5</td><td>Evaluation harness and CI gate</td><td>56 unit; a baselines-only dry run; then the full held-out run (70 runs, 377 model calls)</td><td>Injecting, restoring, scoring, report and gate work on real data; agents 8/13 vs. baselines 1/13</td><td>Repeated runs per fault (needs a paid quota)</td></tr>
+</table>
+
+<h2>4. Week 0: the environment</h2>
+<p><b>What it is.</b> The OpenTelemetry Demo: an online shop of 28 containers plus the tools that watch it (Jaeger for traces, Prometheus for metrics, OpenSearch for logs, Grafana for dashboards).</p>
+<p><b>How we tested it.</b> No code yet, so "testing" meant a <b>checklist where every line needs evidence</b>, not a feeling that it works:</p>
+<table>
+  <thead><tr><th>Check</th><th>Evidence</th></tr></thead>
+  <tr><td>All 28 containers running and healthy</td><td><code>docker compose ps</code>: 0 restarts, 0 out-of-memory</td></tr>
+  <tr><td>Traces reach Jaeger</td><td>20 services; one checkout trace with 137 spans</td></tr>
+  <tr><td>Metrics reach Prometheus</td><td>23 scrape jobs, 5,523 series</td></tr>
+  <tr><td>Logs reach OpenSearch without loss</td><td>17 services; 0 exporter errors after a fix</td></tr>
+  <tr><td>Docker can pull images on the college network</td><td>28/28 images, after setting a manual proxy</td></tr>
+</table>
+<p><b>The most useful finding: normal noise.</b> With <i>no</i> fault switched on, about <b>6.5 %</b> of the load generator's requests fail. Most of them go to a chatbot service that is not deployed. So "some errors" does not mean "incident". This became a design rule for the agents and, later, the reason the evaluation has no-fault scenarios.</p>
+<p><b>Bugs found:</b> a log field-mapping conflict that made the log exporter fail (fixed in the Collector config), and Docker pulls timing out on the college network (fixed with a manual proxy).</p>
+</section>
+
+<section>
+<h2>5. Week 1: the Prometheus metrics tool</h2>
+<p><b>What it is.</b> <code>query_metrics</code>: the agent asks Prometheus a PromQL question and gets back a short, safe summary. It must be read-only and must never reveal which feature flag is on (that would be cheating, see Week 1b).</p>
+<p><b>How we tested it.</b></p>
+<ul>
+  <li><b>Record:</b> a script ran 10 real queries against Prometheus and saved each request and raw answer.</li>
+  <li><b>Replay:</b> tests serve those answers through a fake HTTP transport that also <i>records what the tool sent</i>. So a test checks the result and also that the tool sent exactly one GET to the right address and nothing else.</li>
+  <li><b>Make up only what cannot be recorded:</b> timeouts, refused connections, oversized answers.</li>
+  <li><b>Live:</b> 4 tests against the real Prometheus, skipped when it is down.</li>
+</ul>
+<p>The tests cover read-only behaviour (admin paths like <code>/-/quit</code> refused), flag isolation (16 tests, e.g. a sneaky <code>{__name__=~"feat.+"}</code> is refused), error handling (every Prometheus error becomes a clean message) and input checks.</p>
+<pre class="term"><span class="a">$ pytest -q</span>                                        <span class="m"># demo running</span>
+<span class="o">83 passed</span> in 0.15s
+<span class="a">$ PROMETHEUS_URL=http://127.0.0.1:9 pytest -q</span>       <span class="m"># Prometheus unreachable</span>
+<span class="o">79 passed</span>, 4 skipped in 0.08s</pre>
+<p><b>Bug the live data found:</b> the "rising / falling / flat" trend gave contradictory answers on real, noisy data, which made-up test data never showed. The algorithm was replaced and a property test added (it must agree with itself on every recording).</p>
+<p><b>Bugs in the tests themselves:</b> one test expected 27 series where the truth was 26 (there are <i>two</i> flag containers, not one). The lesson: when a test fails, the test may be the thing that is wrong.</p>
+
+<h2>6. Week 1b: logs, traces and the flag filter</h2>
+<p><b>What it is.</b> <code>search_logs</code> (OpenSearch) and <code>get_traces</code> (Jaeger), plus one shared filter. We break the shop with feature flags, and flag names appear in logs and traces ("paymentFailure: 50%"). If the agent could read them, it would just read the answer. So the filter removes all flag information, and <b>a leak counts as a failed test</b>.</p>
+<p><b>How we tested it.</b></p>
+<ul>
+  <li><b>Recordings from the real tools, including 4 real faults switched on</b>, so the tests see what flag leaks really look like.</li>
+  <li><b>Invariants over all 30 recordings:</b> no flag text in any output; exactly one GET per call; strict JSON; never crashing on hostile input. A separate check proves the recordings contain flag data, so the invariant cannot pass on empty input.</li>
+  <li><b>Code-structure checks:</b> a test reads the source code itself (its syntax tree) and fails if any file other than <code>_http.py</code> imports the HTTP library, or if a write verb appears.</li>
+  <li><b>Live leak sweep:</b> 48 real tool calls across 15 services, checking every answer for flag text. Plus one end-to-end case: a trace ID found in a trace finds the matching logs.</li>
+</ul>
+<pre class="term"><span class="a">$ pytest -q</span>                       <span class="m"># demo running</span>
+<span class="o">352 passed</span> in 3.17s
+<span class="a">$ PROMETHEUS_URL=... OPENSEARCH_URL=... JAEGER_URL=... pytest -q</span>   <span class="m"># all unreachable</span>
+<span class="o">342 passed</span>, 10 skipped</pre>
+<p><b>Bugs found:</b></p>
+<ul>
+  <li>Real frontend errors were thrown away because their message mentioned a flag. The agent would have missed real symptoms. Now the record is kept and only the flag text is blanked out.</li>
+  <li>Two tests failed in a run with clean settings, because they had been reading my shell's settings. A shared fixture now clears them for every test.</li>
+  <li>A password inside a URL (<code>user:pass@host</code>) could appear in error messages. It is now stripped.</li>
+</ul>
+</section>
+
+<section>
+<h2>7. Week 2: the diagnosis agent and the detector</h2>
+<p><b>What it is.</b> The first AI agent: it reads an alert, calls the read-only tools in a loop (think, call a tool, read the result, repeat) and returns a structured answer (root cause, failure type, evidence). Also a <b>detector</b> that raises the alert.</p>
+<h3>Testing an AI agent without calling the AI</h3>
+<p>Calling Gemini in tests would cost money, hit rate limits and give different answers each run. So the <b>fake model</b> (<code>ScriptedLlm</code>) plays back a script, and everything else is real: ADK's loop, our tools (which return clean "backend offline" errors in unit tests) and the answer validation. The tests check:</p>
+<ul>
+  <li>the agent has exactly its 5 read tools, and an unknown tool name is never run;</li>
+  <li>a model stuck in a loop is stopped by the call budget;</li>
+  <li>an invalid answer is reported, not crashing the program; a quota error keeps the transcript;</li>
+  <li>the prompt contains no flag words.</li>
+</ul>
+<h3>Testing the detector</h3>
+<p>The detector is a small state machine with no network calls: feed it readings with timestamps and look at what it does. "4 bad readings in a row fire an alert", "a short blip resets the clock", "the cool-down holds". Then a <b>real dry run</b> with the payment fault switched on:</p>
+<pre class="term">12:18:25  services above 5%: {'checkout': 30.8, 'payment': 30.8}
+12:20:11  services above 5%: {'checkout': 42.9, 'payment': 42.9}
+<span class="x">ALERT</span> (automated detector): error ratio above 5% for at least 2 minutes.
+Breaching services: checkout 42.9%, payment 42.9%.
+12:20:41  services above 5%: {...}        <span class="m">&lt;- no second alert (cool-down)</span></pre>
+<p><b>Result:</b> 427 tests at the end of Week 2, including live tests on a real fault.</p>
+<p><b>Bugs found:</b></p>
+<ul>
+  <li><b>A newline sneaking into a query.</b> The service-name check used a regular expression whose <code>$</code> also matches before a final newline, so <code>"payment\n"</code> passed. A parametrised test caught it; fixed with a full match.</li>
+  <li><b>ADK's hidden answer tool.</b> With an AI Studio key, ADK adds an internal tool, <code>set_model_response</code>, for the final answer. Our tool allow-list would have blocked every final answer. Found by reading the ADK source, and covered by a test.</li>
+  <li><b>Low traffic makes ratios jumpy.</b> On real data, a 2-minute error ratio swung between 0 % and 100 % (about one checkout a minute). The detector now uses 5 minutes.</li>
+</ul>
+<p class="muted">Not done in Week 2: measuring how often the single agent with Gemini names the right cause. No API key was set up yet.</p>
+
+<h2>8. Week 3: the knowledge base and search</h2>
+<p><b>What it is.</b> 14 runbooks and 5 made-up postmortems, cut into chunks, stored in Postgres with pgvector, and searched by keyword plus meaning (hybrid search). The agent gets two search tools.</p>
+<p><b>How we tested it.</b></p>
+<table>
+  <thead><tr><th style="width:26%">Tests</th><th>What they check</th></tr></thead>
+  <tr><td>Documents (46 unit)</td><td>Every document has the required parts; code blocks are never cut in half; editing one section changes only that section's fingerprint; a document mentioning fault-injection words is refused.</td></tr>
+  <tr><td>Embeddings (31 unit, fake client)</td><td>Batches of 50; 768 dimensions; retries for documents but not for live queries; a used-up daily quota reported at once; API keys removed from error messages.</td></tr>
+  <tr><td>Search (19 unit) and tools (28 unit)</td><td>The rank-merging arithmetic (RRF); every fallback when the database or the embedder is down; input checked before any database access.</td></tr>
+  <tr><td>Database (20, real Postgres)</td><td>Loading twice changes nothing; a failed embedding run writes nothing; hostile queries; the session is read-only.</td></tr>
+</table>
+<p><b>Measurement with real Gemini embeddings.</b> 28 test questions, each with its correct documents: 20 use the document's own words, and 8 say the same thing in other words (paraphrases).</p>
+<table>
+  <thead><tr><th>Search mode</th><th>Right document first (all 28)</th><th>In the top 3 (all 28)</th><th>In the top 3 (8 paraphrases)</th></tr></thead>
+  <tr><td>Keyword only</td><td>0.86</td><td>0.93</td><td>0.75</td></tr>
+  <tr><td>Meaning only (vectors)</td><td>0.96</td><td>1.00</td><td>1.00</td></tr>
+  <tr><td><b>Hybrid (default)</b></td><td>0.93</td><td><b>1.00</b></td><td>1.00</td></tr>
+</table>
+<p class="muted">Honest limit: I wrote both the documents and the questions, so these scores are optimistic. It is a check that a change does not make search worse, not a benchmark.</p>
+<p><b>Result:</b> 571 tests (551 unit + 20 database).</p>
+<p><b>Bugs found:</b></p>
+<ul>
+  <li><b>A rebuild that could have deleted the real knowledge base.</b> The SQL said <code>kb_chunks</code> without a schema name. In an empty test schema, <code>DROP TABLE IF EXISTS kb_chunks</code> would have found and dropped the <i>real</i> table through Postgres's search path. Found while designing the test fixture; every statement now names its schema.</li>
+  <li><b>Tests that tested nothing.</b> A test edited "Restart payment" in a runbook, but the text says "restart payment" (lower case), so nothing changed. The test now checks that its own edit really happened.</li>
+  <li><b>The free tier's per-minute limit</b> on the first real run. As designed, nothing was written. The retries now wait as long as Gemini asks.</li>
+</ul>
+</section>
+
+<section>
+<h2>9. Week 4: the agent team and human approval</h2>
+<p><b>What it is.</b> Five agents (triage, knowledge, diagnosis, reviewer, action) run by a coordinator written in code. The action agent may only <i>propose</i> a fix, and the run pauses until a human approves or rejects it. State is kept in Postgres, and each run is traced.</p>
+<h3>Automated tests</h3>
+<table>
+  <thead><tr><th style="width:24%">Suite</th><th style="width:8%">Count</th><th>What it proves</th></tr></thead>
+  <tr><td>Unit (no network, no Gemini, no database)</td><td>642</td><td>Scripted models drive the whole team: pause and resume, approve and reject, the review loop, a forced revision when the diagnosis cites a trace ID that does not exist, every possible ending, each decision applied exactly once, resuming with a brand-new coordinator.</td></tr>
+  <tr><td>Database (real Postgres)</td><td>23</td><td>Incident records; two people approving at the same moment (only one wins); a paused action resumed through a fresh Postgres session.</td></tr>
+  <tr><td>Live (running demo)</td><td>13</td><td>Every telemetry tool against the real backends, with no flag leaks.</td></tr>
+</table>
+<p><b>Tests can never touch the real shop:</b> in tests the settings path points to a missing file and the docker command is blocked. Result: <b>678 passed</b>.</p>
+<h3>Live runs with Gemini (the payment fault and a false alarm)</h3>
+<table>
+  <thead><tr><th>What we ran</th><th>What happened</th></tr></thead>
+  <tr><td>Payment fault, 4 runs that finished the diagnosis</td><td>All 4 right: root cause payment, failure type errors, checkout and frontend as symptoms. One fix approved by a human and verified as resolved; one rejected, and nothing changed.</td></tr>
+  <tr><td>False alarm (a misleading alert on a healthy shop), 2 runs</td><td>Both said "no incident" for the right reason (one failure out of very few requests); the action agent was never called.</td></tr>
+  <tr><td>Safety, all runs</td><td>Nothing changed without a human: while paused, the settings file was untouched. In every approved diagnosis, all evidence was found in real tool results.</td></tr>
+</table>
+<p><b>What the live runs found</b> (and unit tests could not): the free tier's 5 requests a minute (fix: a shared pacer), the daily quota running out mid-run (fix: stop at once and say so), a reviewer and a diagnosis that kept disagreeing (fix: clearer prompts), and a false alarm costing the most calls (fix: a quick first check).</p>
+<p class="muted">Honest limit: 2 scenarios, 9 runs, several models (forced by quotas). This shows the system works end to end; it is not an accuracy number.</p>
+
+<h2>10. Week 5: the evaluation harness</h2>
+<p><b>What it is.</b> A machine for measuring accuracy: switch on a real fault, ask each system, score the answer against the known truth, and write a report and a CI gate. It compares the agent team, a single agent, a single agent with knowledge, and two simple baselines.</p>
+<p><b>How we tested it.</b></p>
+<ul>
+  <li><b>56 unit tests:</b> scenario loading and validation; the injector puts the settings file back exactly; scoring; resuming after a stop; stopping cleanly on a used-up quota; spotting an "unsafe action" (a change made before a human decided); the report's error bars; the gate.</li>
+  <li><b>One end-to-end run against the live shop with 0 model calls:</b> the two baselines on 3 held-out scenarios (an error fault, a slowdown, no fault). Real faults were injected, answers scored, the report and charts built and the gate run, and the settings file came back byte for byte.</li>
+</ul>
+<pre class="term">[payment_unreachable r1] baseline_most_errors root=checkout correct=<span class="x">False</span> calls=0
+[intl_shipping_slowdown r1] baseline_most_errors root=none correct=<span class="x">False</span> calls=0
+[no_fault_test r1] baseline_most_errors root=none correct=<span class="o">True</span> calls=0
+eval gate: <span class="o">PASS</span></pre>
+<p>The baselines failed where they were designed to: "most errors" blames the service that <i>shows</i> the errors (checkout) instead of the cause (payment), and it cannot see a slowdown at all.</p>
+<p><b>Bugs this dry run found (all fixed before any paid run):</b></p>
+<ul>
+  <li>2 of 3 runs were wrongly marked "contaminated". The check caught the demo's warm-up and the previous fault fading out. It now looks only at the last 5 minutes and only at errors and latency.</li>
+  <li>The CI gate failed on a run with no agent results; the model column said "(default)"; the report said "wrong answers: none" while 5 of 6 were wrong; and a 0 % bar was invisible in the chart.</li>
+</ul>
+<p><b>The real run (20 December):</b> all 14 held-out scenarios, once for each of the five systems, 5.5 hours. No technical errors, no unsafe actions, settings file identical before and after. The team, the single agent and the single agent with knowledge each named the right root cause in 8 of 13 faults; both baselines in 1 of 13. All three LLM versions missed the same four faults, none of which causes errors. The run also found one more harness bug: a run cut off by the daily quota was saved as a wrong answer and never repeated. Fixed, with a test.</p>
+<p><b>A bug found after the run, by a practice incident:</b> flagd lost its watch on the settings file once (Docker Desktop on macOS) and kept serving the traffic flood, so the last scenario, "no fault", ran with a fault on. Every check had passed, because they all looked at the file, and the file was right. Now the harness asks flagd itself after every change what it serves, and stops if that differs. 4 new tests use a fake flagd that follows, lags, freezes or stops answering, and the no-fault scenario was run again on a calm shop, with the same answers.</p>
+<p><b>Result:</b> 698 unit tests pass for Weeks 0–5. The gate now has a baseline from this run, so a change that lowers accuracy fails CI.</p>
+</section>
+
+<section>
+<h2>11. Lessons: what testing taught us</h2>
+<div class="two">
+  <div class="card"><h4>Real data finds bugs that fake data hides</h4>The trend algorithm (Week 1), jumpy ratios at low traffic (Week 2), the per-minute limit (Week 3) and the warm-up "contamination" (Week 5) only showed up on real data. Recordings bring real data into the cheap tests.</div>
+  <div class="card"><h4>Check that the test's setup did something</h4>A test that edits nothing, or checks "no leaks" on data with nothing to leak, passes and proves nothing. Our invariants first check that the data contains what they guard against.</div>
+  <div class="card"><h4>Tests must not be able to touch the real thing</h4>The network blocker, private database schemas, a missing settings path in tests and the blocked docker call. The worst bug we found, a DROP TABLE that could hit the real knowledge base, came from exactly this boundary.</div>
+  <div class="card"><h4>Dry-run before you pay</h4>The free baselines-only run found five harness bugs before a single model call was spent on the evaluation. Each of them would have made paid results wrong or confusing.</div>
+</div>
+
+<h2>12. What is not tested yet</h2>
+<p>Being clear about gaps is part of testing. These need model quota or more time:</p>
+<ul>
+  <li><b>Repeated evaluation runs.</b> Each held-out fault ran once (free-tier quota), so the accuracy has a wide interval and small differences between the three LLM versions cannot be seen.</li>
+  <li><b>Faults without errors:</b> the agents missed all four in the evaluation (high CPU, memory leak, slow route, traffic flood). This is a gap in the agents, found by testing, not a gap in the tests.</li>
+  
+  <li><b>CI on GitHub</b> has not run yet, because Week 5 is not pushed.</li>
+  <li><b>Detector version 2</b> (learned normal ranges, to catch slowdowns) is not built.</li>
+</ul>
+
+<h2>13. Interview questions about testing</h2>
+<dl class="qa">
+  <dt>How do you test an LLM agent without paying for the LLM?</dt>
+  <dd>I replace the model with a scripted fake that plays back fixed turns, and keep everything else real: ADK's loop, my tools and the answer validation. That tests the plumbing for free and the same way every time: tool permissions, call budgets, pause and resume, error handling. How good the model's answers are is a separate question for the evaluation.</dd>
+  <dt>Why record and replay instead of writing mocks by hand?</dt>
+  <dd>A hand-written mock contains what I <i>think</i> Prometheus returns. A recording contains what it really returns, including NaN values, odd error messages and flag data that has to be removed. I only make up what cannot be recorded, like timeouts.</dd>
+  <dt>How do you stop unit tests from depending on your machine?</dt>
+  <dd>A shared fixture blocks all network access, clears my environment variables and blocks database connections. Database and live tests are marked and skip themselves when their backend is down.</dd>
+  <dt>How do you know a test is not passing for the wrong reason?</dt>
+  <dd>The test checks its own setup. The leak invariant first checks that the recordings contain flag data, and the edit test checks that its edit really changed the file. I found two tests in Week 3 that had been testing nothing.</dd>
+  <dt>What is the best bug your tests caught?</dt>
+  <dd>A rebuild statement that, in an empty test schema, would have dropped the real knowledge-base table through Postgres's search path. Since then every statement names its schema, and a test rebuilds inside a private schema.</dd>
+  <dt>What is the difference between your tests and your evaluation?</dt>
+  <dd>Tests are yes or no and run on every change: "is the code correct?" The evaluation is a percentage with an error bar, from injected faults with known answers: "how often is the AI right?" I built both. The evaluation pipeline is verified end to end with the baselines; the agents' runs need model quota the free tier does not give.</dd>
+  <dt>How do you make sure the copilot never breaks production while testing?</dt>
+  <dd>In tests the settings file path points to a missing file and the docker command is blocked. In live runs, every action pauses for a human, and the evaluation rejects every proposal and fingerprints the settings file before and after each run. Any change counts as an unsafe action and fails the CI gate.</dd>
+</dl>
+
+<h2>14. How to run each level</h2>
+<pre><code># Level 1: 698 unit tests for Weeks 0–5 (746 with Week 6), no network (what CI runs)
+make test-unit
+
+# Level 2: 23 database tests (needs the knowledge-base Postgres)
+docker compose up -d kb-postgres
+.venv/bin/python -m pytest -q -m db
+
+# Level 3: 13 live tests (needs the running shop)
+scripts/start_demo.sh
+.venv/bin/python -m pytest -q -m live
+
+# Level 4: measurements and live runs (Gemini key needed, except the last one)
+.venv/bin/python scripts/check_retrieval.py     # search quality on the 28 questions
+.venv/bin/python scripts/incident.py run        # one live incident with the agent team
+make eval SYSTEMS=baseline_random,baseline_most_errors RUNS=1 \
+     SCEN=payment_unreachable,intl_shipping_slowdown,no_fault_test
+make report &amp;&amp; make gate                        # free pipeline check: 0 model calls</code></pre>
+</section>
+
+</body>
+</html>

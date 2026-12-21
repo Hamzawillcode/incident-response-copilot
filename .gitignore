@@ -16,3 +16,6 @@ opentelemetry-demo/
 .env.*
 !.env.example
 runs/
+
+# Evaluation: raw per-run outputs stay local (CSV, report and summary are committed)
+eval/results/*/raw/

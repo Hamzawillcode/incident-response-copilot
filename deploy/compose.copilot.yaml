@@ -6,6 +6,8 @@
 # need stable URLs, and must query Jaeger directly rather than through Envoy (which
 # would trace the copilot's own queries as frontend-proxy traffic).
 #
+# COPILOT_BIND changes the interface. The cloud VM uses 0.0.0.0 behind a firewall (DEPLOYMENT.md).
+#
 # `!override` REPLACES the upstream port lists instead of appending to them.
 # Apply from opentelemetry-demo/ after `make start`:
 #   docker compose --env-file .env --env-file .env.override \
@@ -14,7 +16,7 @@
 services:
   opensearch:
     ports: !override
-      - "127.0.0.1:9200:9200"     # OPENSEARCH_URL=http://localhost:9200
+      - "${COPILOT_BIND:-127.0.0.1}:9200:9200"     # OPENSEARCH_URL=http://localhost:9200
   jaeger:
     ports: !override
-      - "127.0.0.1:16686:16686"   # JAEGER_URL=http://localhost:16686/jaeger/ui
+      - "${COPILOT_BIND:-127.0.0.1}:16686:16686"   # JAEGER_URL=http://localhost:16686/jaeger/ui
