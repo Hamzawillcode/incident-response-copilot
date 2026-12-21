@@ -1,0 +1,44 @@
+# CI: unit tests, the evaluation gate, and a build of the Cloud Run image.
+#
+# The full evaluation needs the running demo and hundreds of Gemini calls, so it runs locally
+# (`make eval`, `make report`) and its summary is committed. The gate fails when that summary
+# belongs to different prompts or agent code (stale) or is worse than eval/baseline.json.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"      # the same as in the Dockerfile
+          cache: pip
+      - name: Install
+        run: pip install -e '.[dev]' -c service/constraints.txt
+      - name: Unit tests (no network, no database, no Gemini)
+        run: python -m pytest -q -m "not db and not live"
+      - name: Eval gate
+        run: python eval/gate.py
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the Cloud Run image
+        run: docker build -t incident-copilot .
+      - name: Does it start and answer?
+        run: |
+          docker run -d --name copilot -p 8080:8080 incident-copilot
+          curl --fail --silent --show-error --retry 30 --retry-delay 1 --retry-all-errors http://localhost:8080/health \
+            || { docker logs copilot; exit 1; }

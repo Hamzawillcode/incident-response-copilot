@@ -191,12 +191,13 @@ def test_knowledge_tools_open_read_only_sessions(monkeypatch):
 PROMPTS_DIR = Path(__file__).resolve().parent.parent / "copilot" / "prompts"
 
 
-def test_read_only_tools_never_import_the_remediation_package():
+def test_read_only_tools_never_import_the_remediation_or_evaluation_packages():
+    """copilot.actions changes things; copilot.evaluation knows the injected faults (ground truth)."""
     for path in TOOLS_DIR.glob("*.py"):
         tree = ast.parse(path.read_text())
         modules = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
         modules |= {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module}
-        assert not any(m.startswith("copilot.actions") for m in modules), path.name
+        assert not any(m.startswith(("copilot.actions", "copilot.evaluation")) for m in modules), path.name
 
 
 def test_no_prompt_mentions_the_fault_injection_mechanism():

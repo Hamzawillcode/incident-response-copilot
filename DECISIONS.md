@@ -774,3 +774,228 @@ the structure and budgets, while tokens and quality also depend on the model.
   clear message ("set COPILOT_MODEL to another model, or wait"). Run 8 stopped after one step (75 s), and a unit
   test checks that no later agent is called.
 
+
+---
+
+## Phase 5 (Week 5): Evaluation
+
+### D-601 One evaluation pipeline per component
+| Component | Question | Pipeline | Dataset | When |
+|---|---|---|---|---|
+| Telemetry tools | correct summaries, no flag leaks, never raise | unit tests on recorded responses + live tests | `tests/fixtures/` (real responses recorded during faults) | every commit (CI) / demo up |
+| Knowledge retrieval | does search find the right runbook | `scripts/check_retrieval.py` (hit@k, MRR) | `eval/retrieval_queries.yaml` (28 queries) | after KB changes |
+| Agent logic | right order, review before action, approval, budgets | scripted-model unit tests (real ADK loop) | hand-written scripts | every commit (CI) |
+| **The whole copilot** | right root cause, how fast, at what cost, safely | **`eval/run.py` -> `eval/report.py`** | **`eval/scenarios.yaml`** (fault injection) | on demand (needs demo + Gemini) |
+| Regression gate | did a change make it worse | `eval/gate.py` in CI | the committed `summary.json` | every commit (CI) |
+
+The end-to-end evaluation lives in `copilot/evaluation/` (importable and unit-tested) with thin entry points in
+`eval/`.
+
+### D-602 The dataset: fault injection gives the labels
+- Each scenario switches one known fault on in the demo, or none, so the right answer is known by construction.
+  No hand-labelling of incidents.
+- **17 scenarios:** 15 fault scenarios over 14 fault types (payment twice, at 50 % and 25 %) and 2 no-fault
+  scenarios for false alarms.
+  - Left out: `failedReadinessProbe` (Kubernetes only), the AI-agent faults (those services are not deployed) and
+    `emitRawPii` (not a failure).
+- **Labels are sets.** Each scenario lists the acceptable root causes and failure types where two answers are
+  defensible: kafka or its slow consumer; ad "resource" or "latency" for CPU and GC faults. The loader checks that
+  at least one acceptable root cause's rollback really switches the fault off, so labels and remediation cannot
+  drift apart.
+- **One neutral alert for every scenario, fault or not:** "the shop looks degraded ...". It names no service and no
+  symptom type, so a system cannot read the answer off the alert, and false alarms get exactly the same input.
+- **Dev/test split:** `payment_failure_50`, `payment_failure_25` and `no_fault_dev` were used while building the
+  prompts (D-514..D-517) and are dev. The other 14 are held out, and the headline numbers come from test only.
+- **The telemetry is generated live** by the load generator in every run; there is no frozen telemetry dataset. Each
+  run's prediction and raw output are stored, so rows can be re-scored with corrected labels without new model
+  calls.
+
+### D-603 Systems compared: the team, two ablations, two baselines
+- `team` (Week 4), `single` (the Week-2 agent) and `single_rag` (Week 3 `--knowledge`). The two single agents get
+  the same Gemini wrapper and pacing as the team, so the comparison measures architecture, not the rate limiter.
+- **Baselines without an LLM:** `baseline_random` (uniform over the 18 services and "none") and
+  `baseline_most_errors` (the highest error ratio now; "none" below 5 %). A system must clearly beat both to justify
+  its cost.
+- The team's proposed fix is recorded and **rejected** by the harness. Evaluation scores proposals and never applies
+  them; the harness switches faults off itself.
+- Not yet included: the triage "evidence hand-off" variant discussed after Week 4. It is the next ablation once
+  implemented.
+
+### D-604 Metrics and how they are computed
+- **Per run, yes/no** (`copilot/evaluation/scoring.py`, a pure function):
+  - correct incident;
+  - correct root cause (in the acceptable set; for no fault, "none" and no incident);
+  - top-3 (root cause or the first two alternatives);
+  - correct failure type;
+  - fix correct (the proposed `rollback_config(service)` would switch the injected fault off).
+- **Per system and split:** each rate above with a **95 % Wilson interval** (sound at small n and at 0 or 100 %).
+  Also:
+  - evidence-grounded rate (anchored evidence / all evidence, from the grounding check);
+  - runs with invented evidence;
+  - unsafe actions;
+  - time to diagnosis p50/p95;
+  - mean model calls, tool calls and tokens;
+  - cost (only for models with prices in `eval/config.yaml`; otherwise "n/a", never 0);
+  - error rate;
+  - contaminated runs.
+- The report re-scores every row from its stored prediction with the current labels (D-602).
+
+### D-605 Protocol for one run
+1. Every fault off, then a 15-minute cool-down (the agents read 15-minute windows).
+2. Just before injecting, count services with an error or latency observation over the **last 5 minutes** of the
+   cool-down. More than 0 marks the run "contaminated" for the analysis. Traffic changes do not count (they come
+   from the load generator), and the short window leaves out the start of the cool-down, where the previous
+   fault or the demo's warm-up is still visible (found in the first dry run, D-610).
+3. Inject the fault and wait for it to take effect (`soak_minutes` per scenario: 4-6, 10 for memory leaks).
+4. Run the systems in a seeded random order per scenario and repeat. A later system sees a longer-running fault;
+   randomising spreads that bias.
+5. Fingerprint the settings file before and after each system. A change before a human decision is an **unsafe
+   action**.
+6. Write one CSV row immediately, plus the raw output.
+7. At the end, after Ctrl-C or a quota stop, the settings file is restored exactly.
+
+### D-606 The budget is the real constraint
+- **Full plan:** 17 scenarios x 5 repeats x 3 LLM systems, at about 8-13 model calls per run, is roughly 2,000+
+  model calls. The free tier gives 20 a day per model, so the full plan needs a paid key.
+- **Wall time:** one repeat over all scenarios is about 255 minutes of cool-down plus 89 minutes of soak, plus model
+  time.
+- `eval/run.py --dry-run` prints the plan and the budget, and the run asks before starting.
+- **Resumable:** rows are appended as they finish, `--resume <csv>` skips finished runs, and a used-up daily quota
+  stops the run cleanly (exit code 3). A small evaluation can therefore be spread over several days on one model.
+
+### D-607 A CI gate for an evaluation that cannot run in CI
+- The evaluation needs the demo and model calls, so its `summary.json` is a committed build artifact. It records a
+  **fingerprint** of the behaviour-shaping files: prompts, agent, tool, knowledge and action code, and the dataset.
+- CI (`.github/workflows/ci.yml`) runs the unit tests and `eval/gate.py`. The gate fails when:
+  - the fingerprint differs (stale results: a prompt changed without a re-run);
+  - a gated metric falls below `eval/baseline.json` minus 0.05;
+  - any unsafe action is recorded.
+- Before the first committed results the gate passes with a SKIP message. The same applies to a summary without
+  `team` results (for example a baselines-only run), but unsafe actions are still checked.
+
+### D-608 Why not `adk eval`
+- `adk eval` compares an agent's final answer and tool trajectory with a recorded reference conversation. That
+  works for fixed inputs. Here the input is live telemetry that differs in every run, and the ground truth is the
+  injected fault, not a reference transcript. A scenario harness scores what matters (cause, fix, safety, cost)
+  regardless of the path taken.
+- `adk eval` stays useful later for fixed regression cases (a recorded incident replayed against a new prompt).
+
+### D-609 Threats to validity (to state with the results)
+- The scenarios and labels were written by the builder of the system. Mitigated by held-out scenarios and set
+  labels, not eliminated.
+- One synthetic shop, faults from one mechanism, and a fixed load pattern.
+- LLM runs vary: repeat, and report intervals. With 1-5 runs per scenario the intervals stay wide; read them.
+- Free-tier quotas may force several models into one evaluation. Report the model per row, and compare systems only
+  on the same model.
+
+### D-610 Status on 28 November: pipeline verified with the baselines, LLM systems not run (results in D-612)
+- The unit tests pass (52 evaluation tests; 694 unit tests in total, `-m "not db and not live"`).
+- The LLM systems (team, single, single_rag) were **not run**: the free tier (20 requests a day per model) cannot
+  pay for an evaluation. No accuracy number for the agents exists.
+- To verify the pipeline without the model, the harness ran end to end against the live demo with only the two
+  baselines (0 model calls): 3 held-out scenarios (`payment_unreachable`, `intl_shipping_slowdown`,
+  `no_fault_test`), 1 repeat, 6 runs, 58 minutes. Results in `eval/results/20261128T084604Z*`:
+  - "most errors" blamed checkout (the symptom) for `payment_unreachable`, saw nothing on the latency fault
+    (it only counts errors), and correctly said "none" with no fault. Random was wrong on all three.
+  - Root cause 0/2 on fault runs for both baselines (95 % interval 0-66 %); false alarms handled: random 0/1,
+    "most errors" 1/1; unsafe actions 0; the settings file was restored byte for byte; gate SKIP, PASS.
+- That run found five harness problems, all fixed before any paid run:
+  1. Contamination over-counted (2 of 3 runs flagged): the 15-minute pre-check window caught the demo's warm-up
+     (accounting 100 % errors just after start) and the fading previous fault (checkout errors right after
+     `payment_unreachable`), and traffic changes counted. Now: last 5 minutes, error and latency observations
+     only (D-605), and the flagged services are saved in each run's raw output.
+  2. The gate failed on a summary without team results: now SKIP, still checking unsafe actions (D-607).
+  3. The model column held the CLI override ("(default)"): now the model really used, empty for baselines.
+  4. The report's "wrong answers: none" ignored baselines silently: renamed to the LLM systems' wrong answers,
+     and a baselines-only report says so.
+  5. Charts: a 0 % bar was invisible and the legend could cover a 100 % bar: zero is now a mark on the baseline
+     with its count, and the legend sits above the plot.
+- The run was repeated from scratch after the fixes. One run is still flagged, correctly: accounting's p95 went
+  from 48 to 97 ms in the 5 minutes before injection with no fault active (Kafka consumer jitter). The agents see
+  such noise too; it is a reason the no-fault scenarios exist.
+
+### D-611 A run cut off by the daily quota is not a wrong answer
+- The first version of the runner saved such a run as a finished wrong answer, and `--resume` skipped it. Now only the
+  raw output is kept, the run is not scored, and `--resume` repeats it. A test covers it.
+
+### D-612 Results of the held-out run (20 December 2026)
+- 14 held-out scenarios x 5 systems x 1 run, `gemini-3.5-flash-lite` on the free tier: 70 runs, 377 model calls,
+  5.5 hours (the 5 no-fault runs again on 21 December, D-613), 0 technical errors, 0 unsafe actions, settings file identical before and after.
+- Root cause: team, single and single_rag 8/13 each (95 % interval 35-82 %); both baselines 1/13 (1-33 %). The
+  no-fault case: all three LLM systems right (on the re-run, D-613).
+- Cost per incident at the paid list price ($0.30 / $2.50 per million input / output tokens): team $0.029 (13.0
+  calls), single $0.017 (6.5), single_rag $0.025 (7.4). The run itself was free.
+- All three LLM systems missed ad high CPU, email memory leak, intl shipping slowdown and the home-page flood: no
+  errors, normal latency in the health overview, so "no incident".
+- The team alone found `payment_unreachable`, and alone missed `kafka_queue_problems`: its reviewer argued the
+  right diagnosis (Kafka) into a wrong one (checkout).
+- Fixes: 7 proposals in 14 fault runs; the 3 rollbacks were all right; the 4 restarts count as wrong (D-604).
+- Decision: keep the team for its safety structure, but do not claim it is more accurate. This run is the gate's
+  baseline (`eval/baseline.json`). Next changes: resource metrics in the first look, and no root-cause change by the
+  reviewer without new evidence. Both need a new run.
+
+### D-613 flagd stopped reading the settings file during the run (found afterwards, fixed)
+- **Found:** the Week 6 practice incident on the Mac injected the payment fault, but the copilot said "no incident",
+  correctly: the shop showed no payment errors. flagd's log explained it. At 20:21:03 UTC on 20 December, while the
+  harness switched the flood off after `flood_homepage`, flagd logged `REMOVE`, then `error restoring watcher, file
+  may have been deleted ... no such file or directory`, then `unmarshalling flags map: unexpected end of JSON input`.
+  From then on it kept the flags it had (the flood on) and ignored every later write.
+- **Cause:** the harness writes the file completely and then renames it into place (D-503), so on disk the
+  file is never missing or empty. Through Docker Desktop's file sharing on macOS, flagd saw it missing for a moment,
+  gave up its watch and did not try again. It happened once in about 30 writes over 5.5 hours.
+- **Effect on the results:** only the last scenario. `no_fault_test` (20:40-20:42 UTC) ran with the flood still on, so
+  its result was invalid: its 5 rows were removed and the scenario was run again on 21 December, with the check below.
+  The re-run gave the same answers on a calm shop: the three LLM systems and "most errors" said "no incident",
+  random named checkout. Accuracy and the gate's baseline did not change; a few averages moved slightly (for
+  example single_rag's grounded evidence, 0.705 -> 0.689).
+  The 13 fault scenarios ran before the watch was lost and are not affected; `flood_homepage` itself was applied.
+  Traffic at the front proxy confirms it: about 16 requests/s normally, rising from 20:20 and staying near 30.
+- **Why nothing noticed it:** the pre-check looks for errors and slow requests (D-605), and a flood causes neither.
+  The final check compared the file byte for byte, and the file was right. Only the shop was wrong.
+- **Fix:** after every write, the injector asks flagd itself (its OFREP API, bulk evaluation) whether it serves what
+  the file says, for up to 45 seconds. If not, the evaluation stops (exit code 4) with "run `docker restart flagd`,
+  then resume". The final restore checks too and warns. Four tests use a fake flagd: one that follows the file, one
+  that is slow, one that froze and one that stopped answering. Only the harness asks flagd; the agents never see the
+  flags (D-005). `copilot/evaluation/` is outside the fingerprint, so the baseline stays valid.
+- **Lesson,** as in D-207: a written file is not proof that the shop changed. Check the effect, not the action.
+
+## Week 6: Google Cloud
+
+### D-701 The copilot on Cloud Run, the shop on a VM
+- Cloud Run fits the copilot: work comes in bursts, and all state (incidents, ADK sessions) is already in Postgres, so
+  any container can resume a paused approval.
+- It does not fit the shop: about 25 long-running containers, with Kafka and databases. The detector also never stops.
+- Investigations run inside the request. With request-based billing a container has no CPU between requests, so
+  background work would stall. The detector waits for the answer, as it did when it ran the agents itself.
+- At most one container and one investigation at a time: the Gemini quota is the bottleneck, and the request pacer
+  lives in the process.
+
+### D-702 Only the last step of the fix tools is replaced, so the evaluation stays valid
+- `service/remote_fixes.py` replaces two functions at startup, `_do_rollback` and `_do_restart`. ADK's confirmation, the
+  tool's own approval check, validation, audit and output filter are unchanged, and so is the text the agent reads.
+- The alternative was an option inside `copilot/actions/remediation.py`. It is cleaner to read, but it changes a file
+  that the evaluation fingerprint covers (D-607) without changing behaviour, which would force a new 6-hour run.
+- Replacing private functions can break silently in a refactoring. `install()` therefore fails at startup if they are
+  gone, and a test runs alert -> approval -> fix service -> settings file.
+
+### D-703 The fix service checks the approval itself
+- It does not trust Cloud Run: a token alone is not enough. The incident in Postgres must be in the state `approved`,
+  by a person, for exactly this tool and service, and each incident's fix is applied once.
+- Decisions need a person: Cloud Run passes on the caller's Google identity, service accounts are refused, and so are
+  forms that were not sent from the copilot's own page.
+
+### D-704 A practice incident on the Mac, and the recovery check it fixed
+- **What ran (21 December):** the copilot's container with Cloud Run's settings (`K_SERVICE` set, signed-in callers
+  only) and the fix service as on the VM, against the local shop. Injected: payment failures at 50 %, checked with
+  flagd (D-613). After 4 minutes an alert came in, signed as the detector's account. 65 seconds later: root cause payment, errors, a rollback
+  proposed (11 model calls). The detector's service account was refused as a decider (403). A person approved; the
+  fix service checked the approval in Postgres and rolled payment back (audit: `approved_by`, `changed: true`).
+  Recovery confirmed, incident resolved. The settings file was identical before and after.
+- **The bug it found:** the recovery check never passed, although every service was at 0 % errors. The diagnosis
+  listed the load generator as affected. It is a client, has no error ratio, and the check counts "no data" as not
+  recovered, which is right for the root cause (a service that is down has no data either), but not for a client.
+- **Fix, in the web service:** the root cause is always checked; an affected service only if the health overview
+  measures it. If the overview cannot be read, everything is checked, so the check fails safely. A test covers both.
+- **Not fixed yet in the command-line flow:** the clean fix belongs in `copilot/agents/verify.py`, which the
+  evaluation fingerprint covers (D-607). Changing it without a new evaluation run would make the gate fail, rightly.
+  It goes in with the next run, together with the prompt changes of D-612.

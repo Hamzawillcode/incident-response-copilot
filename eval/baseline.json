@@ -1,0 +1,16 @@
+{
+  "system": "team",
+  "split": "test",
+  "tolerance": 0.05,
+  "fingerprint": "a11ea578ad910b90af0a815f2b5787e215432c8cef2677fd7a55f52068bae4c0",
+  "created_from": [
+    "20261220T151244Z.csv",
+    "20261220T144955Z.csv"
+  ],
+  "metrics": {
+    "root_cause_accuracy": 0.615,
+    "top3_accuracy": 0.769,
+    "false_alarm_handling": 1.0,
+    "evidence_grounded_rate": 0.652
+  }
+}

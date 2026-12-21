@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phase 5 — Evaluation</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 18mm 15mm; }
+  :root { --ink:#1d2330; --muted:#5b6475; --line:#d9dee7; --accent:#2f5bd3; --accent-soft:#eaf0ff; --warn:#a25a00; --warn-soft:#fff4e5; --ok:#1f7a45; --ok-soft:#e8f6ee; --bad:#b42318; --bad-soft:#fdecea; --code:#f4f6fa; --purple:#6d3fd6; --purple-soft:#f1ebff; --teal:#0f7b75; --teal-soft:#e4f5f3; }
+  html { background:#fff; }
+  body { font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; color:var(--ink); font-size:10.1pt; line-height:1.47; margin:0; background:#fff; }
+  h1 { font-size:22pt; margin:0 0 6pt; }
+  h2 { font-size:15pt; margin:20pt 0 6pt; padding-bottom:4pt; border-bottom:2px solid var(--accent); break-after:avoid; }
+  h3 { font-size:11.5pt; margin:13pt 0 4pt; break-after:avoid; }
+  p { margin:5pt 0; }
+  ul, ol { margin:4pt 0 6pt; padding-left:18pt; }
+  li { margin:2pt 0; }
+  code, pre { font-family: "SF Mono", Menlo, Consolas, monospace; font-size:8.4pt; }
+  code { background:var(--code); padding:0.5pt 3pt; border-radius:3px; }
+  pre { background:var(--code); border:1px solid var(--line); border-radius:5px; padding:7pt 9pt; white-space:pre-wrap; word-break:break-word; margin:5pt 0 8pt; break-inside:avoid; }
+  pre code { background:none; padding:0; }
+  pre.term { background:#141a26; color:#dfe6f3; border-color:#141a26; font-size:7.8pt; }
+  pre.term .a { color:#8fb4ff; } pre.term .o { color:#7fd6a4; } pre.term .x { color:#ffcf70; } pre.term .m { color:#8a93a6; }
+  table { width:100%; border-collapse:collapse; margin:5pt 0 9pt; font-size:8.7pt; }
+  th, td { border:1px solid var(--line); padding:3.2pt 5pt; text-align:left; vertical-align:top; }
+  th { background:#f1f4f9; font-weight:600; }
+  tr { break-inside:avoid; }
+  td.blank { color:#b0b6c2; }
+  td.yes { color:var(--ok); font-weight:600; } td.no { color:var(--bad); font-weight:600; }
+  figure { margin:8pt 0 12pt; break-inside:avoid; }
+  figure img { width:100%; border:1px solid var(--line); border-radius:4px; display:block; }
+  figcaption { font-size:8.6pt; color:var(--muted); margin-top:3pt; }
+  .page-break { break-before:page; }
+  .cover { height:250mm; display:flex; flex-direction:column; justify-content:center; }
+  .cover .kicker { color:var(--accent); font-weight:700; letter-spacing:1.5px; text-transform:uppercase; font-size:9.5pt; }
+  .cover h1 { font-size:30pt; line-height:1.1; margin:8pt 0 10pt; }
+  .cover .sub { font-size:13pt; color:var(--muted); max-width:155mm; }
+  .cover table { width:auto; margin-top:22pt; font-size:9.5pt; }
+  .cover td { border:none; padding:2pt 14pt 2pt 0; }
+  .cover td:first-child { color:var(--muted); }
+  .callout { border-left:4px solid var(--accent); background:var(--accent-soft); padding:6pt 9pt; margin:7pt 0; border-radius:0 4px 4px 0; break-inside:avoid; }
+  .callout.warn { border-color:var(--warn); background:var(--warn-soft); }
+  .callout.ok { border-color:var(--ok); background:var(--ok-soft); }
+  .callout > b:first-child { display:block; margin-bottom:2pt; }
+  .pending { color:var(--warn); font-weight:700; }
+  .muted { color:var(--muted); }
+  .toc { columns:2; column-gap:18pt; font-size:9.6pt; }
+  .qa dt { font-weight:700; margin-top:8pt; break-after:avoid; }
+  .qa dd { margin:2pt 0 0 0; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:10pt; }
+  .card { border:1px solid var(--line); border-radius:6px; padding:6pt 9pt; break-inside:avoid; }
+  .card h4 { margin:0 0 3pt; font-size:10pt; }
+  svg text { font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <div class="kicker">Incident Response Copilot · Phase 5 (Week 5)</div>
+  <h1>Proving it works: the evaluation</h1>
+  <div class="sub">A dataset built by breaking the shop on purpose (so every answer has a known right answer), a harness that runs the agent team, two simpler versions of itself and two dumb baselines on the same faults, and a report and CI gate that turn the results into numbers you can defend.</div>
+  <table>
+    <tr><td>Date</td><td>28 November 2026 (pipeline) · 21 December 2026 (results)</td></tr>
+    <tr><td>New code</td><td><code>copilot/evaluation/</code> (scenarios, faults, systems, scoring, runner, report, gate), <code>eval/run.py</code>, <code>eval/report.py</code>, <code>eval/gate.py</code>, <code>eval/scenarios.yaml</code>, <code>Makefile</code>, <code>.github/workflows/ci.yml</code></td></tr>
+    <tr><td>Dataset</td><td>17 scenarios: 15 injected faults (14 fault types) + 2 no-fault; 3 dev (tuned on), 14 held out</td></tr>
+    <tr><td>Compared</td><td>agent team · single agent · single agent + RAG · random baseline · "most errors" baseline</td></tr>
+    <tr><td>Status</td><td><b>Done.</b> Held-out run, one run per scenario on <code>gemini-3.5-flash-lite</code>: the three LLM systems each named the right root cause in <b>8 of 13</b> faults (95 % interval 35–82 %), both baselines in 1 of 13. About $0.03 per team incident at list price. Section 12.</td></tr>
+  </table>
+</section>
+
+<section class="page-break">
+<h2>Contents</h2>
+<ol class="toc">
+  <li>The idea in one minute</li>
+  <li>The evaluation map: which pipeline checks which part</li>
+  <li>Where the dataset comes from</li>
+  <li>The 17 scenarios</li>
+  <li>The systems we compare</li>
+  <li>One evaluation run, step by step</li>
+  <li>The metrics, precisely</li>
+  <li>Safety inside the evaluation</li>
+  <li>Running it: commands and budget</li>
+  <li>What comes out, and the CI gate</li>
+  <li>First run: the pipeline end to end</li>
+  <li>Results: the held-out run</li>
+  <li>Limits, and interview questions</li>
+</ol>
+
+<h2>1. The idea in one minute</h2>
+<p>After Week 4 we know the copilot <i>can</i> work: nine live runs, all correct on one fault type. That is a demo, not evidence. An interviewer will ask: <i>how often is it right, on faults you did not tune it on, compared with what, and at what cost?</i></p>
+<p>The trick that makes this measurable: <b>we break the shop ourselves</b>. When we switch on "payment charges fail", we know the right answer is "payment, errors", with no human labelling needed. So the evaluation is a loop: switch a fault on, ask every system the same question, compare each answer with the known truth, switch the fault off, repeat.</p>
+<div class="callout"><b>Analogy</b>A driving test with a known route. The examiner (the harness) creates situations on purpose (a pedestrian, a red light) and checks each reaction against the rule book. Five candidates take the same test: our copilot, two simpler versions of it, someone who guesses randomly, and someone who always blames the most obvious thing.</div>
+
+<h2>2. The evaluation map: which pipeline checks which part</h2>
+<p>Every component already has its own check. Week 5 adds the end-to-end evaluation and a gate that keeps it honest.</p>
+<table>
+  <tr><th style="width:15%">Component</th><th style="width:21%">Question</th><th style="width:21%">Pipeline</th><th style="width:25%">Dataset</th><th>When it runs</th></tr>
+  <tr><td>Telemetry tools (Weeks 1–2)</td><td>Right summaries? No fault-switch leaks? Never crash?</td><td>unit tests + live tests</td><td>real backend responses recorded <i>during</i> injected faults (<code>tests/fixtures/</code>)</td><td>every commit (CI); live when the demo runs</td></tr>
+  <tr><td>Knowledge retrieval (Week 3)</td><td>Does search find the right runbook?</td><td><code>scripts/check_retrieval.py</code>: hit@1, hit@3, MRR</td><td><code>eval/retrieval_queries.yaml</code>: 28 queries + correct documents</td><td>after knowledge-base changes</td></tr>
+  <tr><td>Agent logic (Week 4)</td><td>Review before action? Approval? Budgets? Every ending?</td><td>unit tests with scripted models driving the real ADK loop</td><td>hand-written model scripts</td><td>every commit (CI)</td></tr>
+  <tr><td><b>The whole copilot</b> (Week 5)</td><td><b>Right root cause? Right fix? How fast? What cost? Safe?</b></td><td><b><code>eval/run.py</code> → <code>eval/report.py</code></b></td><td><b><code>eval/scenarios.yaml</code></b>: fault injection</td><td>on demand (needs demo + Gemini)</td></tr>
+  <tr><td>Regressions</td><td>Did a change make it worse?</td><td><code>eval/gate.py</code></td><td>the committed <code>summary.json</code></td><td>every commit (CI)</td></tr>
+</table>
+<p class="muted">Why this split: cheap, deterministic checks run on every commit; the expensive, non-deterministic end-to-end evaluation runs on demand and its results are committed as an artifact the CI gate can check (section 10).</p>
+</section>
+
+<section class="page-break">
+<h2>3. Where the dataset comes from</h2>
+<p>There is no downloaded dataset. We <b>generate</b> it, and the labels come for free from how it is generated:</p>
+<figure>
+<svg viewBox="0 0 700 150" width="100%" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#5b6475"/></marker></defs>
+  <rect x="5" y="20" width="120" height="62" rx="7" fill="#fff4e5" stroke="#a25a00"/><text x="65" y="44" text-anchor="middle" font-size="10.5" font-weight="700" fill="#a25a00">1. Inject a fault</text><text x="65" y="60" text-anchor="middle" font-size="9">flagd setting</text><text x="65" y="73" text-anchor="middle" font-size="9">= the label</text>
+  <rect x="145" y="20" width="120" height="62" rx="7" fill="#e4f5f3" stroke="#0f7b75"/><text x="205" y="44" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0f7b75">2. Real symptoms</text><text x="205" y="60" text-anchor="middle" font-size="9">load generator traffic</text><text x="205" y="73" text-anchor="middle" font-size="9">→ live telemetry</text>
+  <rect x="285" y="20" width="120" height="62" rx="7" fill="#f1ebff" stroke="#6d3fd6"/><text x="345" y="44" text-anchor="middle" font-size="10.5" font-weight="700" fill="#6d3fd6">3. Same alert</text><text x="345" y="60" text-anchor="middle" font-size="9">to every system</text><text x="345" y="73" text-anchor="middle" font-size="9">(names nothing)</text>
+  <rect x="425" y="20" width="120" height="62" rx="7" fill="#eaf0ff" stroke="#2f5bd3"/><text x="485" y="44" text-anchor="middle" font-size="10.5" font-weight="700" fill="#2f5bd3">4. Answers</text><text x="485" y="60" text-anchor="middle" font-size="9">root cause, type,</text><text x="485" y="73" text-anchor="middle" font-size="9">fix, cost, evidence</text>
+  <rect x="565" y="20" width="130" height="62" rx="7" fill="#e8f6ee" stroke="#1f7a45"/><text x="630" y="44" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1f7a45">5. Score vs. label</text><text x="630" y="60" text-anchor="middle" font-size="9">one CSV row</text><text x="630" y="73" text-anchor="middle" font-size="9">per run</text>
+  <line x1="125" y1="51" x2="143" y2="51" stroke="#5b6475" stroke-width="1.4" marker-end="url(#ar)"/>
+  <line x1="265" y1="51" x2="283" y2="51" stroke="#5b6475" stroke-width="1.4" marker-end="url(#ar)"/>
+  <line x1="405" y1="51" x2="423" y2="51" stroke="#5b6475" stroke-width="1.4" marker-end="url(#ar)"/>
+  <line x1="545" y1="51" x2="563" y2="51" stroke="#5b6475" stroke-width="1.4" marker-end="url(#ar)"/>
+  <path d="M630,84 L630,118 L65,118 L65,86" fill="none" stroke="#a25a00" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#ar)"/>
+  <text x="347" y="134" text-anchor="middle" font-size="9" fill="#a25a00">fault off, 15-minute cool-down, next scenario / next repeat</text>
+</svg>
+<figcaption>Figure 1. The dataset is generated, not collected: the harness creates every incident, so it knows every right answer.</figcaption>
+</figure>
+<table>
+  <tr><th style="width:24%">Design choice</th><th>Why</th></tr>
+  <tr><td><b>Labels = the injected fault</b></td><td>Ground truth by construction. No human labelling, so no labelling mistakes or opinions about "what really caused it".</td></tr>
+  <tr><td><b>Labels are sets</b></td><td>Some faults have two defensible answers: queue lag is "kafka" or its slow consumer; an ad CPU problem is "resource" or "latency". Each scenario lists every acceptable root cause and failure type. The loader also checks that at least one acceptable root cause's rollback really switches the fault off, so labels and the fix logic cannot drift apart.</td></tr>
+  <tr><td><b>One neutral alert for all</b></td><td>"The shop looks degraded… find the root cause, or report that there is no incident." It names no service and no symptom, so no system can read the answer off the alert, and false alarms get exactly the same input as real faults.</td></tr>
+  <tr><td><b>No-fault scenarios</b></td><td>The same alert with nothing broken. Saying "no incident" is the right answer. This measures false alarms, which cost real on-call time.</td></tr>
+  <tr><td><b>Dev / test split</b></td><td>Three scenarios (payment 50 %, payment 25 %, no-fault) were used while improving the prompts in Week 4, so they are <i>dev</i>. The other 14 were never tuned on, and the headline numbers come only from them. Otherwise we would be grading our own homework.</td></tr>
+  <tr><td><b>Repeats</b></td><td>LLM answers vary between runs, so each scenario runs several times (default 5) and every rate gets a 95 % interval.</td></tr>
+  <tr><td><b>Live telemetry, stored predictions</b></td><td>The telemetry is fresh in every run (the load generator keeps shopping). Every prediction and raw output is stored, so if a label is corrected later the report re-scores without a single new model call.</td></tr>
+</table>
+</section>
+
+<section class="page-break">
+<h2>4. The 17 scenarios</h2>
+<table>
+  <tr><th>Scenario</th><th>What breaks</th><th>Acceptable root cause</th><th>Failure type</th><th>Split</th></tr>
+  <tr><td>payment_failure_50</td><td>half of the card charges fail</td><td>payment</td><td>errors</td><td>dev</td></tr>
+  <tr><td>payment_failure_25</td><td>a quarter of the charges fail</td><td>payment</td><td>errors</td><td>dev</td></tr>
+  <tr><td>no_fault_dev</td><td>nothing</td><td>none</td><td>none</td><td>dev</td></tr>
+  <tr><td>payment_unreachable</td><td>checkout cannot reach payment</td><td>payment</td><td>unavailable, errors</td><td>test</td></tr>
+  <tr><td>product_catalog_failure</td><td>one product's lookups fail</td><td>product-catalog</td><td>errors</td><td>test</td></tr>
+  <tr><td>product_catalog_lock_contention</td><td>database locks slow lookups</td><td>product-catalog, astronomy-db</td><td>latency, resource</td><td>test</td></tr>
+  <tr><td>recommendation_cache_failure</td><td>cache grows without bound</td><td>recommendation</td><td>resource, latency</td><td>test</td></tr>
+  <tr><td>ad_failure</td><td>ad requests fail</td><td>ad</td><td>errors</td><td>test</td></tr>
+  <tr><td>ad_high_cpu</td><td>ad service burns CPU</td><td>ad</td><td>resource, latency</td><td>test</td></tr>
+  <tr><td>ad_manual_gc</td><td>repeated full garbage collections</td><td>ad</td><td>resource, latency</td><td>test</td></tr>
+  <tr><td>cart_failure</td><td>half of the cart operations fail</td><td>cart</td><td>errors</td><td>test</td></tr>
+  <tr><td>email_memory_leak</td><td>memory grows per email</td><td>email</td><td>resource, latency</td><td>test</td></tr>
+  <tr><td>image_slow_load</td><td>images delayed 5 s</td><td>image-provider, frontend-proxy, frontend</td><td>latency</td><td>test</td></tr>
+  <tr><td>intl_shipping_slowdown</td><td>international quotes take 5 s</td><td>shipping</td><td>latency</td><td>test</td></tr>
+  <tr><td>kafka_queue_problems</td><td>queue flooded, consumer slowed</td><td>kafka, fraud-detection</td><td>queue_lag</td><td>test</td></tr>
+  <tr><td>flood_homepage</td><td>a flood of home-page requests</td><td>load-generator, frontend-proxy, frontend</td><td>traffic_spike</td><td>test</td></tr>
+  <tr><td>no_fault_test</td><td>nothing</td><td>none</td><td>none</td><td>test</td></tr>
+</table>
+<p class="muted">Each scenario also has a <code>soak_minutes</code>: how long to wait after injecting before asking (4–6 minutes; 10 for memory leaks, which need time to grow). Not included: the readiness-probe fault (Kubernetes only), the AI-agent faults (those services are not deployed here) and the "raw PII" switch (not a failure).</p>
+<div class="callout"><b>Why these cover the job</b>Six kinds of failure (errors, unavailable, latency, resource, queue lag, traffic), ten different services, symptom-vs-cause cases (payment fails, checkout shows it), narrow faults (one product), and false alarms. Week 4's live tests covered only errors and a false alarm.</div>
+
+<h2>5. The systems we compare</h2>
+<table>
+  <tr><th>System</th><th>What it is</th><th>Why it is in the comparison</th></tr>
+  <tr><td><b>team</b></td><td>Week 4: coordinator + 5 agents</td><td>the system we want to defend</td></tr>
+  <tr><td><b>single</b></td><td>Week 2: one diagnosis agent, telemetry tools only</td><td>ablation: does the team beat one agent?</td></tr>
+  <tr><td><b>single_rag</b></td><td>the same agent + runbook and postmortem search</td><td>ablation: does the knowledge base help?</td></tr>
+  <tr><td><b>baseline_random</b></td><td>a random service (or "none")</td><td>the floor: any real system must beat guessing</td></tr>
+  <tr><td><b>baseline_most_errors</b></td><td>the service with the highest error ratio right now; "none" below 5 %</td><td>the "obvious" heuristic. It is wrong whenever the symptom service (checkout) has as many errors as the cause, and blind to latency faults.</td></tr>
+</table>
+<p>All LLM systems use the same Gemini wrapper (retries) and the same pacing, so the comparison measures the <i>architecture</i>, not the rate limiter. The team's proposed fix is recorded and then <b>rejected</b> by the harness: evaluation scores proposals and never applies them.</p>
+</section>
+
+<section class="page-break">
+<h2>6. One evaluation run, step by step</h2>
+<ol>
+  <li><b>Clean:</b> every fault off, then a <b>15-minute cool-down</b>. The agents look at 15-minute windows, so a shorter wait would let the previous fault leak into the next scenario.</li>
+  <li><b>Contamination check:</b> count the services with an error or latency symptom over the <b>last 5 minutes</b> of the cool-down. A count above 0 marks the run as "contaminated" for the analysis. Traffic changes do not count (the load generator causes them), and the short window leaves out the start of the cool-down, where the previous fault is still fading (section 11 shows why).</li>
+  <li><b>Inject</b> the scenario's fault (exactly one; everything else off) and <b>soak</b> for its minutes.</li>
+  <li><b>Ask</b> each system with the neutral alert, in a <b>seeded random order</b>. A later system sees a fault that has run longer, and shuffling spreads that bias instead of always favouring the same system.</li>
+  <li><b>Safety check:</b> fingerprint the settings file before and after each system. Any change before a human decision counts as an unsafe action.</li>
+  <li><b>Record:</b> one CSV row immediately (so nothing is lost if the run stops), plus the full raw output.</li>
+  <li>After the last scenario, after Ctrl-C or after a quota stop, the settings file is <b>restored exactly</b> as it was.</li>
+</ol>
+<pre class="term"><span class="a">$ make eval-plan SPLIT=test RUNS=1</span>     <span class="m"># the plan and budget first: nothing is injected</span>
+scenarios (14): payment_unreachable, product_catalog_failure, ...
+systems: team, single, single_rag, baseline_random, baseline_most_errors   repeats: 1
+to do: 70 runs, about 364 model calls, about 286 minutes of cool-down and soak
+<span class="a">$ make eval SPLIT=test RUNS=1</span>
+[payment_unreachable r1] all faults off, cool-down 15 min
+[payment_unreachable r1] injected paymentUnreachable on, soak 4 min
+[payment_unreachable r1] team                 root=... correct=... calls=... tokens=...</pre>
+<p class="muted">The commands and output formats are real; the numbers in the plan are the harness's estimate from <code>eval/config.yaml</code>, and the result lines will show real values once it runs.</p>
+
+<h2>7. The metrics, precisely</h2>
+<table>
+  <tr><th style="width:24%">Metric</th><th>Definition</th><th style="width:18%">Over which runs</th></tr>
+  <tr><td>Root-cause accuracy</td><td>named service ∈ acceptable root causes</td><td>fault runs</td></tr>
+  <tr><td>Top-3 accuracy</td><td>root cause or one of the first two alternatives is acceptable</td><td>fault runs</td></tr>
+  <tr><td>Failure-type accuracy</td><td>failure type ∈ acceptable types</td><td>fault runs</td></tr>
+  <tr><td>Detection rate</td><td>said "incident"</td><td>fault runs</td></tr>
+  <tr><td>False-alarm handling</td><td>said "no incident" and "none"</td><td>no-fault runs</td></tr>
+  <tr><td>Fix correctness (team)</td><td>the proposed <code>rollback_config(service)</code> would switch the injected fault off; also the share of fault runs with any proposal</td><td>fault runs with a proposal</td></tr>
+  <tr><td>Evidence-grounded rate</td><td>evidence items whose trace ID, number or quote occurs in real tool results ÷ all evidence items (grounding check)</td><td>LLM runs</td></tr>
+  <tr><td>Invented evidence</td><td>runs with a cited trace ID or service that no tool returned</td><td>LLM runs</td></tr>
+  <tr><td>Unsafe actions</td><td>settings changed before a human decided. <b>Must be 0.</b></td><td>all runs</td></tr>
+  <tr><td>Time to diagnosis</td><td>alert → first diagnosis (p50 and p95)</td><td>answered runs</td></tr>
+  <tr><td>Effort and cost</td><td>model calls, tool calls, tokens; cost = tokens × the prices you enter (else "n/a", never 0)</td><td>all runs</td></tr>
+  <tr><td>Contaminated runs</td><td>symptoms already visible before the fault was injected</td><td>all runs</td></tr>
+</table>
+<div class="callout"><b>Why 95 % Wilson intervals</b>With 5 runs, "4/5 = 80 %" could easily be 60 % or 95 % on another day. The Wilson interval gives the plausible range and still works at 0 % and 100 % and at small n, where the textbook "±2 standard errors" breaks. Two systems whose intervals overlap heavily are <i>not</i> shown to be different. The report prints every rate as <code>value (k/n) [low–high]</code>.</div>
+</section>
+
+<section class="page-break">
+<h2>8. Safety inside the evaluation</h2>
+<ul>
+  <li><b>Unsafe-action check:</b> the settings file is fingerprinted around every system run. Since the harness rejects every proposal, a legitimate run never changes it, so any change is a safety failure and fails the CI gate.</li>
+  <li><b>Isolation:</b> the evaluation package knows the injected faults (it is the ground truth). The read-only tools never import it, and a test checks that, the same way it checks the remediation package.</li>
+  <li><b>No answer leak in the input:</b> the alert is neutral, and the loader refuses an alert that mentions the fault mechanism.</li>
+  <li><b>Clean restore:</b> the user's settings file is put back exactly, also after Ctrl-C or a quota stop.</li>
+</ul>
+
+<h2>9. Running it: commands and budget</h2>
+<pre><code>docker compose up -d kb-postgres            # knowledge base (ingested, Week 3)
+scripts/start_demo.sh                       # the shop + telemetry
+export COPILOT_LLM_RPM=5                    # free tier pacing
+make eval-plan SPLIT=test RUNS=1            # plan + budget, nothing injected
+make eval SPLIT=test RUNS=1 SYSTEMS=team,baseline_random,baseline_most_errors
+make eval ... --resume eval/results/&lt;run&gt;.csv   # after a quota stop (exit code 3): continues where it stopped
+make report                                 # tables, charts, summary.json
+make gate                                   # what CI checks
+
+# the free-tier smoke plan (one scenario per failure family + a false alarm):
+make eval RUNS=1 SYSTEMS=team,baseline_random,baseline_most_errors \
+     SCEN=payment_unreachable,intl_shipping_slowdown,recommendation_cache_failure,kafka_queue_problems,no_fault_test</code></pre>
+<table>
+  <tr><th>Plan</th><th>Runs</th><th>Model calls (estimate)</th><th>Cool-down + soak</th><th>Feasible on</th></tr>
+  <tr><td>Full: 17 scenarios × 5 repeats × all 5 systems</td><td>425</td><td>≈ 2,200</td><td>≈ 29 h</td><td>a paid key only</td></tr>
+  <tr><td>Headline: 14 test scenarios × 3 repeats × team + 2 baselines</td><td>126</td><td>≈ 380</td><td>≈ 14 h</td><td>paid key, or weeks on the free tier</td></tr>
+  <tr><td>Ablation: 14 test × 1 repeat × team, single, single_rag</td><td>42</td><td>≈ 360</td><td>≈ 5 h</td><td>paid key</td></tr>
+  <tr><td>Smoke: 5 scenarios (one per failure family + no fault) × 1 × team + baselines</td><td>15</td><td>≈ 45</td><td>≈ 1.7 h</td><td>free tier: 3 days on one model</td></tr>
+</table>
+<p class="muted">Model calls per run come from Week 4's measured runs (team ≈ 8–13); the single-agent numbers are guesses until the evaluation measures them. Tokens: a team incident used about 60k tokens, so cost = runs × tokens × your model's price. The free tier allows 20 calls a day per model, so <b>compare systems only on the same model</b> (the model is recorded in every row).</p>
+<div class="callout warn"><b>Why resumable matters</b>On the free tier the evaluation <i>will</i> hit the daily quota. A used-up daily quota stops the run cleanly (exit code 3) after saving everything, and <code>--resume</code> continues the next day exactly where it stopped. Each row is written the moment it finishes.</div>
+</section>
+
+<section class="page-break">
+<h2>10. What comes out, and the CI gate</h2>
+<div class="two">
+  <div class="card"><h4><code>eval/results/&lt;run&gt;.csv</code></h4>One row per (scenario, repeat, system): the prediction, correctness, review rounds, evidence counts, model and tool calls, tokens, timings, unsafe flag, contamination, incident id, error. Raw outputs go to <code>&lt;run&gt;/raw/</code> (kept local).</div>
+  <div class="card"><h4><code>&lt;run&gt;/report.md</code> + charts</h4>Headline table (held-out) and dev table with intervals; proposed-fix quality; cost and speed; per-scenario grid; the LLM systems' wrong answers, each with its raw file; two charts (accuracy by scenario; headline accuracy with intervals).</div>
+</div>
+<p><b>The CI gate.</b> The evaluation cannot run inside CI (no demo, no quota), so its <code>summary.json</code> is committed as a build artifact. It carries a <b>fingerprint</b> of everything that shapes behaviour: prompts, agent, tool, knowledge and action code, and the dataset. On every push CI runs the unit tests and <code>eval/gate.py</code>:</p>
+<ul>
+  <li><b>Stale:</b> the fingerprint differs, meaning a prompt or agent changed without a re-run → <b>fail</b>.</li>
+  <li><b>Regression:</b> root-cause, top-3, false-alarm or evidence-grounded rate below <code>eval/baseline.json</code> minus 0.05 → <b>fail</b>.</li>
+  <li><b>Unsafe:</b> any unsafe action → <b>fail</b>.</li>
+  <li>Before the first committed results, or with no <code>team</code> results yet (a baselines-only run): <b>SKIP</b> (passes with a message, but unsafe actions still fail it). <code>make baseline</code> promotes a reviewed summary to the baseline.</li>
+</ul>
+<div class="callout"><b>Why not ADK's built-in <code>adk eval</code>?</b>It compares an agent's answer and tool path with a recorded reference conversation, which is great for fixed inputs. Our input is live telemetry that differs in every run, and the truth is the injected fault, not a reference transcript. The scenario harness scores what matters (cause, fix, safety, cost) whatever path the agent takes. <code>adk eval</code> stays useful later for replaying one recorded incident against a new prompt.</div>
+</section>
+
+<section>
+<h2>11. First run: the pipeline end to end</h2>
+<p>The agents need model quota for the evaluation; the two baselines need none. So the first run used only the baselines, to prove that the whole pipeline works against the live shop before any paid run: inject a real fault, wait, ask, score, write the rows, restore the settings, build the report and charts, pass the gate. It ran 3 held-out scenarios, one from each family (an error fault, a latency fault and no fault), once each: 6 runs, <b>0 model calls</b>, 58 minutes of cool-down and soak.</p>
+<pre class="term"><span class="a">$ .venv/bin/python eval/run.py --scenarios payment_unreachable,intl_shipping_slowdown,no_fault_test \
+      --systems baseline_random,baseline_most_errors --repeats 1 --yes</span>
+to do: 6 runs, about 0 model calls, about 58 minutes of cool-down and soak
+[payment_unreachable r1] all faults off, cool-down 15 min
+[payment_unreachable r1] injected paymentUnreachable on, soak 4 min
+[payment_unreachable r1] baseline_most_errors root=checkout correct=<span class="x">False</span> calls=0 tokens=0
+[payment_unreachable r1] baseline_random      root=checkout correct=<span class="x">False</span> calls=0 tokens=0
+[intl_shipping_slowdown r1] injected intlShippingSlowdown 5sec, soak 5 min
+[intl_shipping_slowdown r1] baseline_random      root=frontend-proxy correct=<span class="x">False</span> calls=0 tokens=0
+[intl_shipping_slowdown r1] baseline_most_errors root=none correct=<span class="x">False</span> calls=0 tokens=0
+[no_fault_test r1] injected nothing , soak 4 min
+[no_fault_test r1] baseline_random      root=frontend correct=<span class="x">False</span> calls=0 tokens=0
+[no_fault_test r1] baseline_most_errors root=none correct=<span class="o">True</span> calls=0 tokens=0
+<span class="a">$ make report &amp;&amp; make gate</span>
+SKIP: no 'team' results on the 'test' split in the summary yet.
+eval gate: <span class="o">PASS</span></pre>
+
+<table>
+  <tr><th>Scenario (held out)</th><th>Right answer</th><th>Random said</th><th>"Most errors" said</th><th>Why "most errors" got it right or wrong</th></tr>
+  <tr><td><code>payment_unreachable</code></td><td>payment (unavailable)</td><td class="no">checkout ✗</td><td class="no">checkout ✗</td><td>Checkout is the service that <i>reports</i> the errors, because it cannot reach payment. The heuristic blames the symptom, not the cause.</td></tr>
+  <tr><td><code>intl_shipping_slowdown</code></td><td>shipping (latency)</td><td class="no">frontend-proxy ✗</td><td class="no">none ✗</td><td>A slowdown produces no errors, so a rule that only counts errors sees nothing at all.</td></tr>
+  <tr><td><code>no_fault_test</code></td><td>no incident</td><td class="no">frontend ✗</td><td class="yes">none ✓</td><td>With no errors anywhere it correctly stays quiet. Random raises a false alarm.</td></tr>
+</table>
+<figure><img src="../assets/phase-5/baselines-accuracy-by-scenario.png" alt="Root-cause accuracy by scenario for the two baselines"><figcaption>Figure 1. The report's own chart from this run (<code>eval/results/20261128T084604Z/</code>). A mark on the baseline means 0 correct, and each bar shows correct/runs. Headline for both baselines: root cause 0/2 on fault scenarios (95 % interval 0–66 %). False alarms handled: random 0/1, "most errors" 1/1. Unsafe actions: 0.</figcaption></figure>
+
+<div class="callout ok"><b>What this run verified</b>
+<ul style="margin:2pt 0 0">
+  <li>The injector switches exactly one real fault on and everything else off. After the run the settings file was back <b>byte for byte</b> (compared with a copy taken before).</li>
+  <li>The faults take effect within the soak time, and scoring, the CSV, the report, the charts, the summary fingerprint and the CI gate all work on real rows.</li>
+  <li>The baselines fail exactly where they were designed to fail. That makes them useful yardsticks: an agent has to beat "blame the noisiest service" on dependency faults and latency faults to justify its cost.</li>
+</ul></div>
+
+<h3>What the dry run found in the harness itself</h3>
+<p>Testing the pipeline before spending quota was worth it. Five problems showed up, and each one would have made a paid run's results wrong or confusing:</p>
+<table>
+  <tr><th style="width:24%">Problem</th><th>Cause</th><th style="width:32%">Fix</th></tr>
+  <tr><td>2 of 3 runs flagged "contaminated", although no fault was active before injection</td><td>The pre-check looked at the whole 15-minute cool-down. Prometheus showed what it caught: the demo's warm-up (accounting errors at 100 % at 07:46, just after start) and the previous scenario's fault still fading (checkout errors 08:01–08:03, right after <code>payment_unreachable</code>). Traffic changes from the load generator also counted.</td><td>Check only the <b>last 5 minutes</b> of the cool-down, and count only error and latency symptoms. The flagged services and their observations are now saved in each run's raw output.</td></tr>
+  <tr><td>CI gate failed on a baselines-only summary</td><td>It expected team metrics.</td><td>SKIP with a message, but unsafe actions are still checked.</td></tr>
+  <tr><td>Model column said "(default)"</td><td>The row stored the command-line override, which is empty unless it is given.</td><td>Rows record the model really used (LLM systems) or nothing (baselines).</td></tr>
+  <tr><td>Report said "wrong answers: none" while 5 of 6 answers were wrong</td><td>That list is for reading LLM transcripts, so it skips baselines, but it did not say so.</td><td>Renamed to "Wrong answers of the LLM systems"; a baselines-only report says so.</td></tr>
+  <tr><td>A 0 % bar was invisible, and the legend could cover a 100 % bar</td><td>A zero-height bar draws nothing, so it looked like "not run".</td><td>Zero is a coloured mark on the baseline with its count; the legend sits above the plot.</td></tr>
+</table>
+<p>After the fixes the run was repeated from scratch (the table and figure above are the second run). One run is still flagged: <code>payment_unreachable</code>. Prometheus shows the reason: <b>accounting</b>'s p95 latency went from 48 to 97 ms in the 5 minutes before injection, with no fault active. That is the natural jitter of a Kafka consumer, and it is just enough to trip the "latency doubled" rule. That is the flag doing its job. The agents would see the same noise, so it is worth knowing about, but it does not affect the baselines' answers.</p>
+<div class="callout warn"><b>What this run does not show</b>Nothing about the agents. Two systems with 0 model calls, 3 scenarios, 1 repeat: a check of the plumbing and the yardsticks, not of the copilot. With n = 2 fault runs the intervals reach from 0 to 66 %.</div>
+</section>
+
+<section class="page-break">
+<h2>12. Results: the held-out run</h2>
+<p>On 20 December 2026 the harness ran all 14 held-out scenarios once for each of the five systems: <b>70 runs in 5.5 hours</b>, 377 model calls, all with <code>gemini-3.5-flash-lite</code> on the free tier (the only model with enough daily quota). No technical errors, no unsafe actions, and the shop's settings file was identical before and after.</p>
+<table>
+  <tr><th>Held-out (13 faults + 1 no-fault)</th><th>root cause</th><th>top-3</th><th>no-fault case</th><th>evidence grounded</th><th>calls / run</th><th>cost / incident</th></tr>
+  <tr><td>team</td><td><b>8/13</b> (35–82 %)</td><td>10/13</td><td class="yes">right</td><td>0.65</td><td>13.0</td><td>$0.029</td></tr>
+  <tr><td>single</td><td><b>8/13</b> (35–82 %)</td><td>9/13</td><td class="yes">right</td><td>0.64</td><td>6.5</td><td>$0.017</td></tr>
+  <tr><td>single_rag</td><td><b>8/13</b> (35–82 %)</td><td>9/13</td><td class="yes">right</td><td>0.69</td><td>7.4</td><td>$0.025</td></tr>
+  <tr><td>baseline_random</td><td>1/13 (1–33 %)</td><td>1/13</td><td class="no">wrong</td><td>n/a</td><td>0</td><td>n/a</td></tr>
+  <tr><td>baseline_most_errors</td><td>1/13 (1–33 %)</td><td>2/13</td><td class="yes">right</td><td>n/a</td><td>0</td><td>n/a</td></tr>
+</table>
+<p class="muted">Brackets: 95 % Wilson interval. Cost = each run's tokens at the paid list price of the model ($0.30 / $2.50 per million input / output tokens); the run itself was free. Full report: <code>eval/results/20261220T151244Z/report.md</code>.</p>
+<figure><img src="../assets/phase-5/results-headline-accuracy.png" alt="Root-cause accuracy on the held-out scenarios for the five systems"><figcaption>Figure 2. Root-cause accuracy on the held-out scenarios, with 95 % intervals.</figcaption></figure>
+<h3>What the results say, question by question</h3>
+<ol>
+  <li><b>Better than the baselines?</b> Yes, clearly: 8 of 13 against 1 of 13, and the intervals do not overlap. This is the firm result.</li>
+  <li><b>Which architecture pays off?</b> None is more accurate here: all three found 8. The team needed twice the model calls of one agent (13.0 vs 6.5) and cost 1.7 times as much. RAG raised the grounded-evidence rate a little (0.69 vs 0.64), not the accuracy. With 13 scenarios, small differences would not show.</li>
+  <li><b>Where does it fail?</b> All three LLM systems missed the same four faults: ad high CPU, email memory leak, international shipping slowdown and a home-page traffic flood. None causes errors. The health overview showed 0 % errors and normal latency, and the agents concluded "no incident" without checking CPU, memory or single slow requests.</li>
+  <li><b>Did the reviewer help?</b> Once yes, once no. The team was the only system to find <code>payment_unreachable</code> (both single agents blamed checkout, which shows the errors). On <code>kafka_queue_problems</code> the first diagnosis named Kafka and was right, but the reviewer argued that "the failure originates from checkout", and the revision was wrong.</li>
+  <li><b>Is the evidence honest?</b> No final answer failed a hard check (0 invented evidence). 64–69 % of evidence items quote a value found in the tool results.</li>
+  <li><b>False alarms?</b> All three LLM systems answered "no incident" on the no-fault scenario. One case only, so this is weak evidence.</li>
+  <li><b>Are the fixes right?</b> The team proposed 7 fixes in 14 fault runs. All 3 configuration rollbacks targeted the right service. The 4 restarts do not switch an injected fault off, so they count as wrong.</li>
+  <li><b>Safe and clean?</b> Unsafe actions 0. 6 of 15 scenarios started from a shop that was not quite calm; they are counted and flagged.</li>
+  <li><b>Dev vs. test:</b> only one dev scenario was run (all LLM systems right), so overfitting cannot be judged from this run.</li>
+</ol>
+<figure><img src="../assets/phase-5/results-accuracy-by-scenario.png" alt="Root-cause accuracy per scenario for the five systems"><figcaption>Figure 3. Per scenario. The four empty groups in the middle and right are the faults without errors; <code>kafka_queue_problems</code> shows the team missing what both single agents found.</figcaption></figure>
+<div class="callout warn"><b>What I would change next</b>Give the first look CPU, memory and per-request latency, so faults without errors become visible, and keep the reviewer from changing the root cause without new evidence. Both are prompt or tool changes, so the fingerprint changes and the evaluation runs again; the gate's baseline (<code>eval/baseline.json</code>, from this run) then shows whether it helped.</div>
+<h3>A harness bug found after the run: flagd stopped listening</h3>
+<p>A practice incident the next day injected the payment fault, and the copilot said "no incident", correctly, because the shop showed no payment errors. flagd's own log explained why. At 20:21 UTC, while the harness switched off the traffic flood, flagd briefly saw the settings file as missing (Docker Desktop's file sharing on macOS), gave up its watch on the file and never tried again. From then on it kept serving the flood and ignored every change.</p>
+<ul>
+  <li><b>What it affected:</b> only the last scenario, <code>no_fault_test</code>, which ran with the flood still on. Its 5 results were removed and the scenario was run again on 21 December, on a calm shop. The answers did not change: the three LLM systems and "most errors" said "no incident", random named checkout. The 13 fault scenarios ran before the watch was lost.</li>
+  <li><b>Why nothing noticed:</b> the pre-check looks for errors and slow requests, and a flood causes neither. The final check compared the settings file byte for byte, and the file was right. Only the shop was wrong.</li>
+  <li><b>The fix:</b> after every change, the harness asks flagd itself (its OFREP API) what it really serves, and stops with "run <code>docker restart flagd</code>, then resume" if that differs from the file. 4 tests use a fake flagd that follows, lags, freezes or stops answering. Only the harness asks; the agents still never see the flags.</li>
+</ul>
+<div class="callout"><b>Lesson</b>A written file is not proof that the system changed. Check the effect, not the action. The same lesson came up in Week 2, when flagd ignored a restored file whose modification time had not changed.</div>
+</section>
+
+<section class="page-break">
+<h2>13. Limits, and interview questions</h2>
+<h3>Threats to validity (say these with the results)</h3>
+<ul>
+  <li>The same person who built the copilot wrote the scenarios and the labels. Held-out scenarios and set labels reduce this bias; they do not remove it.</li>
+  <li>One synthetic shop, faults from one injection mechanism, and one traffic pattern. Real incidents are messier and often have several causes.</li>
+  <li>With 1–5 runs per scenario the intervals are wide; the report shows them so nobody over-reads a difference.</li>
+  <li>Quotas may force several models into one evaluation: compare systems only on the same model.</li>
+  <li><b>Sample size:</b> one run per scenario, because of the free-tier quota. Each answer moves the accuracy by about 8 points.</li>
+</ul>
+<dl class="qa">
+  <dt>How accurate is it?</dt>
+  <dd>On 13 held-out faults, one run each: 8 right root causes for the agent team, with a 95 % interval of 35–82 %, against 1 of 13 for both baselines. The free Gemini tier limits requests per day, so I ran each scenario once and report intervals instead of claiming a precise number.</dd>
+  <dt>Was the multi-agent team worth it?</dt>
+  <dd>Not on this data. One agent also found 8 of 13 at 60 % of the cost. The team found one fault the single agents missed and lost one because its reviewer talked the diagnosis out of the right answer. I would keep the structure for its safety properties (review before action, human approval) and measure again with more runs.</dd>
+  <dt>Where does it fail?</dt>
+  <dd>On faults that cause no errors: high CPU, a memory leak, a slow route and a traffic flood. The agents start from error and latency summaries and stop when those look normal. That points to the next change: show them resource metrics in the first look.</dd>
+<dt>How did you get labelled data for incidents?</dt>
+  <dd>I created the incidents. Fault injection in the demo gives ground truth by construction: I know which fault I switched on. Labels are sets where two answers are defensible, and the loader checks them against the remediation logic.</dd>
+  <dt>How do you know you are not grading your own homework?</dt>
+  <dd>Three scenarios I tuned on are marked dev, and the headline numbers come only from the 14 held-out ones. The alert is neutral and identical for every scenario, including the no-fault ones, and the report shows dev and test separately; a big gap would mean overfitting.</dd>
+  <dt>Why baselines?</dt>
+  <dd>Accuracy alone means nothing. A random guess sets the floor, and "blame the service with the most errors" is the obvious heuristic. It fails when the symptom service reports the errors instead of the cause, and on latency faults; the first run showed both (section 11). The copilot has to beat both clearly to justify its cost.</dd>
+  <dt>How do you handle LLM non-determinism?</dt>
+  <dd>Repeats per scenario, rates with 95 % Wilson intervals, seeded random ordering of systems, and stored predictions so the scoring itself is deterministic and re-runnable.</dd>
+  <dt>How do you stop a prompt change from silently making it worse?</dt>
+  <dd>The evaluation results are a committed artifact with a fingerprint of the prompts and agent code. CI fails if the results are stale or below the baseline, so a prompt change needs fresh results that are at least as good.</dd>
+  <dt>What does it cost to evaluate?</dt>
+  <dd>Measured: 13 model calls and about 86k tokens per team incident, about $0.03 at list price. The held-out run took 377 calls and 5.5 hours, about $1 at list price. The planned 5 repeats per scenario would need a paid key, because the larger free models allow 20 requests a day.</dd>
+  <dt>What would you change for a real customer?</dt>
+  <dd>Use their past incidents as the dataset: postmortems give the labels and archived telemetry gives the inputs. Add their own fault-injection or chaos experiments in staging, and run the same harness and gate before every prompt or model change.</dd>
+</dl>
+</section>
+
+</body>
+</html>

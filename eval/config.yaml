@@ -1,0 +1,22 @@
+# Evaluation settings that are not part of the dataset.
+#
+# Prices: USD per 1 million tokens, per model, from the Gemini API pricing page for the
+# models you actually run. Leave a model null when its price is unknown: the report then shows
+# cost as "n/a" (never as 0, which would claim the copilot is free to run).
+# gemini-3.5-flash-lite: paid-tier list price, read on https://aistudio.google.com/docs/pricing on
+# 21 December 2026 (output includes thinking tokens). The evaluation itself ran on the free tier,
+# so its cost is an estimate of what the same tokens would cost on the paid tier.
+prices_per_million_tokens:
+  gemini-2.5-flash: {input: null, output: null}
+  gemini-3.5-flash: {input: null, output: null}
+  gemini-3.5-flash-lite: {input: 0.30, output: 2.50}
+
+# Rough model calls per run, from the Week-4 live runs (DECISIONS.md D-516), used only to
+# print a budget before an evaluation starts. The single-agent numbers are guesses until the
+# first evaluation measures them.
+estimated_llm_calls:
+  team: 9
+  single: 8
+  single_rag: 9
+  baseline_random: 0
+  baseline_most_errors: 0

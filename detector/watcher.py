@@ -3,6 +3,7 @@
     .venv/bin/python -m detector.watcher             # watch; on an alert the agent team investigates
     .venv/bin/python -m detector.watcher --single    # Week-2 behaviour: one diagnosis agent
     .venv/bin/python -m detector.watcher --dry-run   # only print alerts (no Gemini calls)
+    .venv/bin/python -m detector.watcher --webhook https://...run.app    # the cloud service investigates
 
 Every ``poll`` seconds it reads the error ratio of every service with the
 same tested PromQL as ``get_service_health``, through ``query_metrics`` (the
@@ -141,6 +142,8 @@ def main() -> int:
     p.add_argument("--poll", type=float, default=15.0, help="seconds between checks")
     p.add_argument("--dry-run", action="store_true", help="print alerts but do not start the agent")
     p.add_argument("--single", action="store_true", help="use the Week-2 single diagnosis agent")
+    p.add_argument("--webhook", default="", metavar="URL",
+                   help="send alerts to the copilot's web service (service/app.py) instead of investigating here")
     p.add_argument("--once", action="store_true", help="check once and exit")
     args = p.parse_args()
     cfg = DetectorConfig(threshold_pct=args.threshold, for_seconds=args.for_seconds, cooldown_seconds=args.cooldown)
@@ -149,6 +152,9 @@ def main() -> int:
         text = alert.message(cfg)
         print(f"\n{'!' * 78}\n{text}\n{'!' * 78}", flush=True)
         if args.dry_run:
+            return
+        if args.webhook:
+            print(send_alert(args.webhook, text), flush=True)
             return
         if not args.single:
             _run_team(text, alert)
@@ -162,7 +168,7 @@ def main() -> int:
         print(f"\nagent finished: {run.tool_calls} tool calls, {run.tokens['total']} tokens, "
               f"{run.latency_seconds:.1f} s, error={run.error}  -> {path}\n", flush=True)
 
-    if not args.dry_run:
+    if not args.dry_run and not args.webhook:
         import os
         from dotenv import load_dotenv
         load_dotenv(ROOT / ".env")
@@ -177,6 +183,38 @@ def main() -> int:
     except KeyboardInterrupt:
         print("\nstopped")
     return 0
+
+
+METADATA_IDENTITY = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity"
+
+
+def send_alert(url: str, text: str, *, timeout_seconds: float = 900.0, make_client=None) -> str:
+    """POST the alert to the web service and wait for the result. Returns one line to print, never raises.
+
+    An https URL gets a Google identity token for this machine's service account (Cloud Run rejects
+    callers without one). Plain http is for a local test and is sent without a token.
+    """
+    import httpx
+
+    url = url.rstrip("/")
+    make_client = make_client or (lambda: httpx.Client(timeout=httpx.Timeout(timeout_seconds, connect=30.0),
+                                                       trust_env=False))
+    try:
+        with make_client() as client:
+            headers = {}
+            if url.startswith("https://"):
+                token = client.get(METADATA_IDENTITY, params={"audience": url, "format": "full"},
+                                   headers={"Metadata-Flavor": "Google"}, timeout=10)
+                token.raise_for_status()
+                headers["Authorization"] = f"Bearer {token.text.strip()}"
+            response = client.post(f"{url}/alerts", json={"alert": text}, headers=headers)
+            if response.status_code != 200:
+                return f"the copilot service refused the alert: HTTP {response.status_code} {response.text[:200]}"
+            result = response.json()
+    except (httpx.HTTPError, ValueError) as exc:     # the watcher must keep watching
+        return f"the copilot service could not be used: {type(exc).__name__}: {exc}"
+    return (f"incident {result.get('incident_id')}: {result.get('status')}, root cause {result.get('root_cause')} "
+            f"({result.get('failure_type')}). Decide on the service's page: {url}/incidents/{result.get('incident_id')}")
 
 
 def _run_team(text: str, alert: Alert) -> None:

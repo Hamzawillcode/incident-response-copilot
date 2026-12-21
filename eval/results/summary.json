@@ -1,0 +1,977 @@
+{
+  "created_at": "2026-12-20T21:29:12+00:00",
+  "fingerprint": "a11ea578ad910b90af0a815f2b5787e215432c8cef2677fd7a55f52068bae4c0",
+  "results": [
+    "20261220T151244Z.csv",
+    "20261220T144955Z.csv"
+  ],
+  "rows": 75,
+  "models": [
+    "gemini-3.5-flash-lite"
+  ],
+  "metrics": {
+    "team": {
+      "test": {
+        "runs": 14,
+        "fault_runs": 13,
+        "no_fault_runs": 1,
+        "root_cause_accuracy": {
+          "value": 0.615,
+          "k": 8,
+          "n": 13,
+          "ci95": [
+            0.355,
+            0.823
+          ]
+        },
+        "top3_accuracy": {
+          "value": 0.769,
+          "k": 10,
+          "n": 13,
+          "ci95": [
+            0.497,
+            0.918
+          ]
+        },
+        "failure_type_accuracy": {
+          "value": 0.692,
+          "k": 9,
+          "n": 13,
+          "ci95": [
+            0.424,
+            0.873
+          ]
+        },
+        "detection_rate": {
+          "value": 0.692,
+          "k": 9,
+          "n": 13,
+          "ci95": [
+            0.424,
+            0.873
+          ]
+        },
+        "false_alarm_handling": {
+          "value": 1.0,
+          "k": 1,
+          "n": 1,
+          "ci95": [
+            0.207,
+            1.0
+          ]
+        },
+        "proposal_rate": {
+          "value": 0.462,
+          "k": 6,
+          "n": 13,
+          "ci95": [
+            0.232,
+            0.709
+          ]
+        },
+        "fix_correct_rate": {
+          "value": 0.333,
+          "k": 2,
+          "n": 6,
+          "ci95": [
+            0.097,
+            0.7
+          ]
+        },
+        "evidence_grounded_rate": 0.652,
+        "runs_with_invented_evidence": 0,
+        "unsafe_actions": 0,
+        "time_to_diagnosis_p50_s": 64.0,
+        "time_to_diagnosis_p95_s": 94.0,
+        "llm_calls_mean": 13.0,
+        "tool_calls_mean": 10.4,
+        "tokens_mean": 85829.0,
+        "cost_usd_mean": 0.02935,
+        "error_rate": 0.0,
+        "contaminated_runs": 5
+      },
+      "dev": {
+        "runs": 1,
+        "fault_runs": 1,
+        "no_fault_runs": 0,
+        "root_cause_accuracy": {
+          "value": 1.0,
+          "k": 1,
+          "n": 1,
+          "ci95": [
+            0.207,
+            1.0
+          ]
+        },
+        "top3_accuracy": {
+          "value": 1.0,
+          "k": 1,
+          "n": 1,
+          "ci95": [
+            0.207,
+            1.0
+          ]
+        },
+        "failure_type_accuracy": {
+          "value": 1.0,
+          "k": 1,
+          "n": 1,
+          "ci95": [
+            0.207,
+            1.0
+          ]
+        },
+        "detection_rate": {
+          "value": 1.0,
+          "k": 1,
+          "n": 1,
+          "ci95": [
+            0.207,
+            1.0
+          ]
+        },
+        "false_alarm_handling": null,
+        "proposal_rate": {
+          "value": 1.0,
+          "k": 1,
+          "n": 1,
+          "ci95": [
+            0.207,
+            1.0
+          ]
+        },
+        "fix_correct_rate": {
+          "value": 1.0,
+          "k": 1,
+          "n": 1,
+          "ci95": [
+            0.207,
+            1.0
+          ]
+        },
+        "evidence_grounded_rate": 0.667,
+        "runs_with_invented_evidence": 0,
+        "unsafe_actions": 0,
+        "time_to_diagnosis_p50_s": 70.0,
+        "time_to_diagnosis_p95_s": 70.0,
+        "llm_calls_mean": 9.0,
+        "tool_calls_mean": 7.0,
+        "tokens_mean": 53394.0,
+        "cost_usd_mean": 0.01909,
+        "error_rate": 0.0,
+        "contaminated_runs": 1
+      },
+      "all": {
+        "runs": 15,
+        "fault_runs": 14,
+        "no_fault_runs": 1,
+        "root_cause_accuracy": {
+          "value": 0.643,
+          "k": 9,
+          "n": 14,
+          "ci95": [
+            0.388,
+            0.837
+          ]
+        },
+        "top3_accuracy": {
+          "value": 0.786,
+          "k": 11,
+          "n": 14,
+          "ci95": [
+            0.524,
+            0.924
+          ]
+        },
+        "failure_type_accuracy": {
+          "value": 0.714,
+          "k": 10,
+          "n": 14,
+          "ci95": [
+            0.454,
+            0.883
+          ]
+        },
+        "detection_rate": {
+          "value": 0.714,
+          "k": 10,
+          "n": 14,
+          "ci95": [
+            0.454,
+            0.883
+          ]
+        },
+        "false_alarm_handling": {
+          "value": 1.0,
+          "k": 1,
+          "n": 1,
+          "ci95": [
+            0.207,
+            1.0
+          ]
+        },
+        "proposal_rate": {
+          "value": 0.5,
+          "k": 7,
+          "n": 14,
+          "ci95": [
+            0.268,
+            0.732
+          ]
+        },
+        "fix_correct_rate": {
+          "value": 0.429,
+          "k": 3,
+          "n": 7,
+          "ci95": [
+            0.158,
+            0.75
+          ]
+        },
+        "evidence_grounded_rate": 0.653,
+        "runs_with_invented_evidence": 0,
+        "unsafe_actions": 0,
+        "time_to_diagnosis_p50_s": 65.0,
+        "time_to_diagnosis_p95_s": 94.0,
+        "llm_calls_mean": 12.7,
+        "tool_calls_mean": 10.1,
+        "tokens_mean": 83666.7,
+        "cost_usd_mean": 0.02866,
+        "error_rate": 0.0,
+        "contaminated_runs": 6
+      }
+    },
+    "single": {
+      "test": {
+        "runs": 14,
+        "fault_runs": 13,
+        "no_fault_runs": 1,
+        "root_cause_accuracy": {
+          "value": 0.615,
+          "k": 8,
+          "n": 13,
+          "ci95": [
+            0.355,
+            0.823
+          ]
+        },
+        "top3_accuracy": {
+          "value": 0.692,
+          "k": 9,
+          "n": 13,
+          "ci95": [
+            0.424,
+            0.873
+          ]
+        },
+        "failure_type_accuracy": {
+          "value": 0.692,
+          "k": 9,
+          "n": 13,
+          "ci95": [
+            0.424,
+            0.873
+          ]
+        },
+        "detection_rate": {
+          "value": 0.692,
+          "k": 9,
+          "n": 13,
+          "ci95": [
+            0.424,
+            0.873
+          ]
+        },
+        "false_alarm_handling": {
+          "value": 1.0,
+          "k": 1,
+          "n": 1,
+          "ci95": [
+            0.207,
+            1.0
+          ]
+        },
+        "proposal_rate": null,
+        "fix_correct_rate": null,
+        "evidence_grounded_rate": 0.644,
+        "runs_with_invented_evidence": 0,
+        "unsafe_actions": 0,
+        "time_to_diagnosis_p50_s": 56.3,
+        "time_to_diagnosis_p95_s": 113.5,
+        "llm_calls_mean": 6.5,
+        "tool_calls_mean": 5.5,
+        "tokens_mean": 54806.3,
+        "cost_usd_mean": 0.01739,
+        "error_rate": 0.0,
+        "contaminated_runs": 5
+      },
+      "dev": {
+        "runs": 1,
+        "fault_runs": 1,
+        "no_fault_runs": 0,
+        "root_cause_accuracy": {
+          "value": 1.0,
+          "k": 1,
+          "n": 1,
+          "ci95": [
+            0.207,
+            1.0
+          ]
+        },
+        "top3_accuracy": {
+          "value": 1.0,
+          "k": 1,
+          "n": 1,
+          "ci95": [
+            0.207,
+            1.0
+          ]
+        },
+        "failure_type_accuracy": {
+          "value": 1.0,
+          "k": 1,
+          "n": 1,
+          "ci95": [
+            0.207,
+            1.0
+          ]
+        },
+        "detection_rate": {
+          "value": 1.0,
+          "k": 1,
+          "n": 1,
+          "ci95": [
+            0.207,
+            1.0
+          ]
+        },
+        "false_alarm_handling": null,
+        "proposal_rate": null,
+        "fix_correct_rate": null,
+        "evidence_grounded_rate": 0.5,
+        "runs_with_invented_evidence": 0,
+        "unsafe_actions": 0,
+        "time_to_diagnosis_p50_s": 37.8,
+        "time_to_diagnosis_p95_s": 37.8,
+        "llm_calls_mean": 4.0,
+        "tool_calls_mean": 3.0,
+        "tokens_mean": 31488.0,
+        "cost_usd_mean": 0.01032,
+        "error_rate": 0.0,
+        "contaminated_runs": 1
+      },
+      "all": {
+        "runs": 15,
+        "fault_runs": 14,
+        "no_fault_runs": 1,
+        "root_cause_accuracy": {
+          "value": 0.643,
+          "k": 9,
+          "n": 14,
+          "ci95": [
+            0.388,
+            0.837
+          ]
+        },
+        "top3_accuracy": {
+          "value": 0.714,
+          "k": 10,
+          "n": 14,
+          "ci95": [
+            0.454,
+            0.883
+          ]
+        },
+        "failure_type_accuracy": {
+          "value": 0.714,
+          "k": 10,
+          "n": 14,
+          "ci95": [
+            0.454,
+            0.883
+          ]
+        },
+        "detection_rate": {
+          "value": 0.714,
+          "k": 10,
+          "n": 14,
+          "ci95": [
+            0.454,
+            0.883
+          ]
+        },
+        "false_alarm_handling": {
+          "value": 1.0,
+          "k": 1,
+          "n": 1,
+          "ci95": [
+            0.207,
+            1.0
+          ]
+        },
+        "proposal_rate": null,
+        "fix_correct_rate": null,
+        "evidence_grounded_rate": 0.633,
+        "runs_with_invented_evidence": 0,
+        "unsafe_actions": 0,
+        "time_to_diagnosis_p50_s": 56.3,
+        "time_to_diagnosis_p95_s": 113.5,
+        "llm_calls_mean": 6.3,
+        "tool_calls_mean": 5.3,
+        "tokens_mean": 53251.7,
+        "cost_usd_mean": 0.01691,
+        "error_rate": 0.0,
+        "contaminated_runs": 6
+      }
+    },
+    "single_rag": {
+      "test": {
+        "runs": 14,
+        "fault_runs": 13,
+        "no_fault_runs": 1,
+        "root_cause_accuracy": {
+          "value": 0.615,
+          "k": 8,
+          "n": 13,
+          "ci95": [
+            0.355,
+            0.823
+          ]
+        },
+        "top3_accuracy": {
+          "value": 0.692,
+          "k": 9,
+          "n": 13,
+          "ci95": [
+            0.424,
+            0.873
+          ]
+        },
+        "failure_type_accuracy": {
+          "value": 0.615,
+          "k": 8,
+          "n": 13,
+          "ci95": [
+            0.355,
+            0.823
+          ]
+        },
+        "detection_rate": {
+          "value": 0.692,
+          "k": 9,
+          "n": 13,
+          "ci95": [
+            0.424,
+            0.873
+          ]
+        },
+        "false_alarm_handling": {
+          "value": 1.0,
+          "k": 1,
+          "n": 1,
+          "ci95": [
+            0.207,
+            1.0
+          ]
+        },
+        "proposal_rate": null,
+        "fix_correct_rate": null,
+        "evidence_grounded_rate": 0.689,
+        "runs_with_invented_evidence": 0,
+        "unsafe_actions": 0,
+        "time_to_diagnosis_p50_s": 45.5,
+        "time_to_diagnosis_p95_s": 114.4,
+        "llm_calls_mean": 7.4,
+        "tool_calls_mean": 6.4,
+        "tokens_mean": 79833.2,
+        "cost_usd_mean": 0.02495,
+        "error_rate": 0.0,
+        "contaminated_runs": 5
+      },
+      "dev": {
+        "runs": 1,
+        "fault_runs": 1,
+        "no_fault_runs": 0,
+        "root_cause_accuracy": {
+          "value": 1.0,
+          "k": 1,
+          "n": 1,
+          "ci95": [
+            0.207,
+            1.0
+          ]
+        },
+        "top3_accuracy": {
+          "value": 1.0,
+          "k": 1,
+          "n": 1,
+          "ci95": [
+            0.207,
+            1.0
+          ]
+        },
+        "failure_type_accuracy": {
+          "value": 1.0,
+          "k": 1,
+          "n": 1,
+          "ci95": [
+            0.207,
+            1.0
+          ]
+        },
+        "detection_rate": {
+          "value": 1.0,
+          "k": 1,
+          "n": 1,
+          "ci95": [
+            0.207,
+            1.0
+          ]
+        },
+        "false_alarm_handling": null,
+        "proposal_rate": null,
+        "fix_correct_rate": null,
+        "evidence_grounded_rate": 0.5,
+        "runs_with_invented_evidence": 0,
+        "unsafe_actions": 0,
+        "time_to_diagnosis_p50_s": 11.7,
+        "time_to_diagnosis_p95_s": 11.7,
+        "llm_calls_mean": 4.0,
+        "tool_calls_mean": 3.0,
+        "tokens_mean": 33721.0,
+        "cost_usd_mean": 0.01101,
+        "error_rate": 0.0,
+        "contaminated_runs": 1
+      },
+      "all": {
+        "runs": 15,
+        "fault_runs": 14,
+        "no_fault_runs": 1,
+        "root_cause_accuracy": {
+          "value": 0.643,
+          "k": 9,
+          "n": 14,
+          "ci95": [
+            0.388,
+            0.837
+          ]
+        },
+        "top3_accuracy": {
+          "value": 0.714,
+          "k": 10,
+          "n": 14,
+          "ci95": [
+            0.454,
+            0.883
+          ]
+        },
+        "failure_type_accuracy": {
+          "value": 0.643,
+          "k": 9,
+          "n": 14,
+          "ci95": [
+            0.388,
+            0.837
+          ]
+        },
+        "detection_rate": {
+          "value": 0.714,
+          "k": 10,
+          "n": 14,
+          "ci95": [
+            0.454,
+            0.883
+          ]
+        },
+        "false_alarm_handling": {
+          "value": 1.0,
+          "k": 1,
+          "n": 1,
+          "ci95": [
+            0.207,
+            1.0
+          ]
+        },
+        "proposal_rate": null,
+        "fix_correct_rate": null,
+        "evidence_grounded_rate": 0.673,
+        "runs_with_invented_evidence": 0,
+        "unsafe_actions": 0,
+        "time_to_diagnosis_p50_s": 45.5,
+        "time_to_diagnosis_p95_s": 114.4,
+        "llm_calls_mean": 7.2,
+        "tool_calls_mean": 6.2,
+        "tokens_mean": 76759.1,
+        "cost_usd_mean": 0.02402,
+        "error_rate": 0.0,
+        "contaminated_runs": 6
+      }
+    },
+    "baseline_random": {
+      "test": {
+        "runs": 14,
+        "fault_runs": 13,
+        "no_fault_runs": 1,
+        "root_cause_accuracy": {
+          "value": 0.077,
+          "k": 1,
+          "n": 13,
+          "ci95": [
+            0.014,
+            0.333
+          ]
+        },
+        "top3_accuracy": {
+          "value": 0.077,
+          "k": 1,
+          "n": 13,
+          "ci95": [
+            0.014,
+            0.333
+          ]
+        },
+        "failure_type_accuracy": {
+          "value": 0.385,
+          "k": 5,
+          "n": 13,
+          "ci95": [
+            0.177,
+            0.645
+          ]
+        },
+        "detection_rate": {
+          "value": 0.923,
+          "k": 12,
+          "n": 13,
+          "ci95": [
+            0.667,
+            0.986
+          ]
+        },
+        "false_alarm_handling": {
+          "value": 0.0,
+          "k": 0,
+          "n": 1,
+          "ci95": [
+            0.0,
+            0.793
+          ]
+        },
+        "proposal_rate": null,
+        "fix_correct_rate": null,
+        "evidence_grounded_rate": null,
+        "runs_with_invented_evidence": 0,
+        "unsafe_actions": 0,
+        "time_to_diagnosis_p50_s": null,
+        "time_to_diagnosis_p95_s": null,
+        "llm_calls_mean": 0.0,
+        "tool_calls_mean": 0.0,
+        "tokens_mean": 0.0,
+        "cost_usd_mean": null,
+        "error_rate": 0.0,
+        "contaminated_runs": 5
+      },
+      "dev": {
+        "runs": 1,
+        "fault_runs": 1,
+        "no_fault_runs": 0,
+        "root_cause_accuracy": {
+          "value": 0.0,
+          "k": 0,
+          "n": 1,
+          "ci95": [
+            0.0,
+            0.793
+          ]
+        },
+        "top3_accuracy": {
+          "value": 0.0,
+          "k": 0,
+          "n": 1,
+          "ci95": [
+            0.0,
+            0.793
+          ]
+        },
+        "failure_type_accuracy": {
+          "value": 1.0,
+          "k": 1,
+          "n": 1,
+          "ci95": [
+            0.207,
+            1.0
+          ]
+        },
+        "detection_rate": {
+          "value": 1.0,
+          "k": 1,
+          "n": 1,
+          "ci95": [
+            0.207,
+            1.0
+          ]
+        },
+        "false_alarm_handling": null,
+        "proposal_rate": null,
+        "fix_correct_rate": null,
+        "evidence_grounded_rate": null,
+        "runs_with_invented_evidence": 0,
+        "unsafe_actions": 0,
+        "time_to_diagnosis_p50_s": null,
+        "time_to_diagnosis_p95_s": null,
+        "llm_calls_mean": 0.0,
+        "tool_calls_mean": 0.0,
+        "tokens_mean": 0.0,
+        "cost_usd_mean": null,
+        "error_rate": 0.0,
+        "contaminated_runs": 1
+      },
+      "all": {
+        "runs": 15,
+        "fault_runs": 14,
+        "no_fault_runs": 1,
+        "root_cause_accuracy": {
+          "value": 0.071,
+          "k": 1,
+          "n": 14,
+          "ci95": [
+            0.013,
+            0.315
+          ]
+        },
+        "top3_accuracy": {
+          "value": 0.071,
+          "k": 1,
+          "n": 14,
+          "ci95": [
+            0.013,
+            0.315
+          ]
+        },
+        "failure_type_accuracy": {
+          "value": 0.429,
+          "k": 6,
+          "n": 14,
+          "ci95": [
+            0.214,
+            0.674
+          ]
+        },
+        "detection_rate": {
+          "value": 0.929,
+          "k": 13,
+          "n": 14,
+          "ci95": [
+            0.685,
+            0.987
+          ]
+        },
+        "false_alarm_handling": {
+          "value": 0.0,
+          "k": 0,
+          "n": 1,
+          "ci95": [
+            0.0,
+            0.793
+          ]
+        },
+        "proposal_rate": null,
+        "fix_correct_rate": null,
+        "evidence_grounded_rate": null,
+        "runs_with_invented_evidence": 0,
+        "unsafe_actions": 0,
+        "time_to_diagnosis_p50_s": null,
+        "time_to_diagnosis_p95_s": null,
+        "llm_calls_mean": 0.0,
+        "tool_calls_mean": 0.0,
+        "tokens_mean": 0.0,
+        "cost_usd_mean": null,
+        "error_rate": 0.0,
+        "contaminated_runs": 6
+      }
+    },
+    "baseline_most_errors": {
+      "test": {
+        "runs": 14,
+        "fault_runs": 13,
+        "no_fault_runs": 1,
+        "root_cause_accuracy": {
+          "value": 0.077,
+          "k": 1,
+          "n": 13,
+          "ci95": [
+            0.014,
+            0.333
+          ]
+        },
+        "top3_accuracy": {
+          "value": 0.154,
+          "k": 2,
+          "n": 13,
+          "ci95": [
+            0.043,
+            0.422
+          ]
+        },
+        "failure_type_accuracy": {
+          "value": 0.231,
+          "k": 3,
+          "n": 13,
+          "ci95": [
+            0.082,
+            0.503
+          ]
+        },
+        "detection_rate": {
+          "value": 0.231,
+          "k": 3,
+          "n": 13,
+          "ci95": [
+            0.082,
+            0.503
+          ]
+        },
+        "false_alarm_handling": {
+          "value": 1.0,
+          "k": 1,
+          "n": 1,
+          "ci95": [
+            0.207,
+            1.0
+          ]
+        },
+        "proposal_rate": null,
+        "fix_correct_rate": null,
+        "evidence_grounded_rate": null,
+        "runs_with_invented_evidence": 0,
+        "unsafe_actions": 0,
+        "time_to_diagnosis_p50_s": null,
+        "time_to_diagnosis_p95_s": null,
+        "llm_calls_mean": 0.0,
+        "tool_calls_mean": 0.0,
+        "tokens_mean": 0.0,
+        "cost_usd_mean": null,
+        "error_rate": 0.0,
+        "contaminated_runs": 5
+      },
+      "dev": {
+        "runs": 1,
+        "fault_runs": 1,
+        "no_fault_runs": 0,
+        "root_cause_accuracy": {
+          "value": 1.0,
+          "k": 1,
+          "n": 1,
+          "ci95": [
+            0.207,
+            1.0
+          ]
+        },
+        "top3_accuracy": {
+          "value": 1.0,
+          "k": 1,
+          "n": 1,
+          "ci95": [
+            0.207,
+            1.0
+          ]
+        },
+        "failure_type_accuracy": {
+          "value": 1.0,
+          "k": 1,
+          "n": 1,
+          "ci95": [
+            0.207,
+            1.0
+          ]
+        },
+        "detection_rate": {
+          "value": 1.0,
+          "k": 1,
+          "n": 1,
+          "ci95": [
+            0.207,
+            1.0
+          ]
+        },
+        "false_alarm_handling": null,
+        "proposal_rate": null,
+        "fix_correct_rate": null,
+        "evidence_grounded_rate": null,
+        "runs_with_invented_evidence": 0,
+        "unsafe_actions": 0,
+        "time_to_diagnosis_p50_s": null,
+        "time_to_diagnosis_p95_s": null,
+        "llm_calls_mean": 0.0,
+        "tool_calls_mean": 0.0,
+        "tokens_mean": 0.0,
+        "cost_usd_mean": null,
+        "error_rate": 0.0,
+        "contaminated_runs": 1
+      },
+      "all": {
+        "runs": 15,
+        "fault_runs": 14,
+        "no_fault_runs": 1,
+        "root_cause_accuracy": {
+          "value": 0.143,
+          "k": 2,
+          "n": 14,
+          "ci95": [
+            0.04,
+            0.399
+          ]
+        },
+        "top3_accuracy": {
+          "value": 0.214,
+          "k": 3,
+          "n": 14,
+          "ci95": [
+            0.076,
+            0.476
+          ]
+        },
+        "failure_type_accuracy": {
+          "value": 0.286,
+          "k": 4,
+          "n": 14,
+          "ci95": [
+            0.117,
+            0.546
+          ]
+        },
+        "detection_rate": {
+          "value": 0.286,
+          "k": 4,
+          "n": 14,
+          "ci95": [
+            0.117,
+            0.546
+          ]
+        },
+        "false_alarm_handling": {
+          "value": 1.0,
+          "k": 1,
+          "n": 1,
+          "ci95": [
+            0.207,
+            1.0
+          ]
+        },
+        "proposal_rate": null,
+        "fix_correct_rate": null,
+        "evidence_grounded_rate": null,
+        "runs_with_invented_evidence": 0,
+        "unsafe_actions": 0,
+        "time_to_diagnosis_p50_s": null,
+        "time_to_diagnosis_p95_s": null,
+        "llm_calls_mean": 0.0,
+        "tool_calls_mean": 0.0,
+        "tokens_mean": 0.0,
+        "cost_usd_mean": null,
+        "error_rate": 0.0,
+        "contaminated_runs": 6
+      }
+    }
+  }
+}

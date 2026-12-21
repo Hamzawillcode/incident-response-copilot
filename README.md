@@ -16,6 +16,15 @@ them **without being able to read the flag state**.
 | 2 | Single ADK diagnosis agent, health tools, threshold detector | ✅ built · Gemini runs pending | [phase-2-diagnosis-agent.pdf](docs/phase-2-diagnosis-agent.pdf) |
 | 3 | Knowledge base: 14 runbooks + 5 postmortems in pgvector, hybrid search tools (RAG) | ✅ built · retrieval measured · agent runs pending | [phase-3-knowledge-base-rag.pdf](docs/phase-3-knowledge-base-rag.pdf) |
 | 4 | Agent team (triage, knowledge, diagnosis, reviewer, action), human approval, Postgres state, tracing | ✅ built · 678 tests pass · 9 live runs (fix approved & resolved, rejected, false alarm) | [phase-4-agent-team.pdf](docs/phase-4-agent-team.pdf) |
+| 5 | Evaluation: fault-injection dataset (17 scenarios), harness, baselines, ablations, report, CI gate | ✅ done · held-out run: agents 8/13 root causes vs baselines 1/13 · ~$0.03 per incident | [phase-5-evaluation.pdf](docs/phase-5-evaluation.pdf), [eval/README.md](eval/README.md) |
+| 6 | Google Cloud: copilot on Cloud Run (web page with approval), shop on a VM, fix service, one-command deploy | ✅ built and tested locally · not deployed (billing) | [DEPLOYMENT.md](DEPLOYMENT.md) |
+
+**Results (held-out scenarios, one run each):** the agent team named the right root cause in 8 of 13 faults
+(95 % interval 35-82 %), against 1 of 13 for both baselines. One agent alone also found 8, at 60 % of the cost.
+All three LLM versions missed the same four faults, none of which causes errors. Details and every metric:
+[eval/README.md](eval/README.md)
+
+How every component was tested, Weeks 0–5 (four levels, real numbers, bugs found, open gaps): [testing-weeks-0-to-5.pdf](docs/testing-weeks-0-to-5.pdf)
 
 A team of five Google ADK agents (Gemini) investigates an alert: **triage** takes a first look, **knowledge**
 searches runbooks and past incidents (RAG over Postgres + pgvector), **diagnosis** finds the root cause with
@@ -41,6 +50,7 @@ copilot/agents/
   console.py      transcript printing, runs/ saving
 copilot/actions/          the ONLY code that changes anything (Action agent only, human approval required)
   remediation.py  rollback_config, restart_service, escalate_to_human; audit log, backups, dry run
+copilot/evaluation/       Week 5: scenarios, fault injector, systems under test, scoring, runner, report, CI gate
 copilot/state.py          incident records (Postgres table incidents) + ADK sessions (Postgres schema adk)
 copilot/postmortem.py     draft postmortem from an incident record (runs/postmortems/, not ingested)
 copilot/telemetry.py      OpenTelemetry tracing of the copilot itself (to copilot-jaeger)
@@ -84,8 +94,17 @@ scripts/
   check_retrieval.py              hit@1 / hit@3 / MRR on eval/retrieval_queries.yaml
   incident.py                     run | approve | reject | list | show  (the agent team)
 eval/retrieval_queries.yaml       28 test queries with their expected documents
+eval/scenarios.yaml               the evaluation dataset: 17 fault-injection scenarios with labels, dev/test split
+eval/run.py, report.py, gate.py   run the evaluation / build report.md + summary.json + charts / CI gate
+eval/config.yaml                  model prices (list price, for the cost estimate) and call estimates for budgets
+eval/baseline.json                the gate's baseline: the held-out results of 20 December 2026
+Makefile, .github/workflows/ci.yml   make test | eval | report | gate; CI = unit tests + eval gate + image build
 docker-compose.yml                kb-postgres (Postgres 17 + pgvector, 127.0.0.1:5433), copilot-jaeger (UI 16687)
 deploy/compose.copilot.yaml       overlay: OpenSearch and Jaeger on fixed loopback-only ports
+service/                          Week 6: app.py (web service for Cloud Run: alerts, incident pages, approve/reject),
+                                  fixes.py (fix service next to the shop), remote_fixes.py, pages.py
+Dockerfile, .dockerignore         the Cloud Run image (only pyproject.toml, copilot/ and service/ go in)
+deploy/gcp/                       deploy.sh plan | up | update | status | open | down, vm-setup.sh (see DEPLOYMENT.md)
 docs/                             phase PDFs, their HTML sources, screenshots and example outputs
 opentelemetry-demo/               upstream demo (tag 3.1.0) with two local changes (see DECISIONS.md)
 ```
@@ -123,6 +142,14 @@ docker compose up -d copilot-jaeger                       # optional: traces of 
 .venv/bin/python scripts/incident.py run                  # -> status awaiting_approval + the approve command
 .venv/bin/python scripts/incident.py approve <id> --verify-minutes 8    # or: reject <id> --note "why"
 .venv/bin/python scripts/incident.py list                 # incidents stored in Postgres
+
+# 7. Evaluation (Week 5): needs the demo, kb-postgres and Gemini quota (see the phase-5 PDF for budgets)
+make eval-plan SPLIT=test RUNS=1                          # plan + budget, nothing injected
+make eval SPLIT=test RUNS=1 SYSTEMS=team,baseline_random,baseline_most_errors
+make eval SYSTEMS=baseline_random,baseline_most_errors RUNS=1 \
+     SCEN=payment_unreachable,intl_shipping_slowdown,no_fault_test   # free pipeline check: 0 model calls, ~1 h
+make report                                               # eval/results/<run>/report.md, summary.json, charts
+make gate                                                 # what CI checks
 .venv/bin/python -m detector.watcher --dry-run            # watch error ratios, print alerts only
 .venv/bin/python -m detector.watcher                      # alert -> agent investigates automatically
 ```
@@ -229,6 +256,26 @@ written by the author of the documents, so treat this as a regression check, not
    never import it). Every write call needs a human: ADK tool confirmation pauses the run, and the tool itself
    refuses to run without a confirmed approval. One action per incident, approvals apply exactly once, every call is
    audited, restarts are limited to the shop's own services, and results never name the fault-injection settings.
+
+## Limitations
+
+- **The agents miss faults that cause no errors.** High CPU, a memory leak, slow international shipping quotes and a
+  traffic flood all went unnoticed ([results](eval/README.md#9-results)).
+- **The evaluation is small because of the Gemini free-tier quota.** The project uses a free API key.
+  `gemini-2.5-flash` and `gemini-3.6-flash` allow only 20 requests a day each, and one investigation by the
+  agent team takes about 9. The evaluation therefore uses `gemini-3.5-flash-lite` and runs each scenario **once**.
+  LLM answers vary between runs, so one run per scenario gives wide confidence intervals: read the results as a
+  first measurement, not a final accuracy. A paid key would allow the planned 5 repeats and a comparison of models.
+- **One test system.** All faults come from one demo shop, with simulated shoppers and one way of injecting faults.
+- **Fault injection depends on flagd reading a file.** Once in about 30 writes, on Docker Desktop for Mac, flagd lost
+  its watch on the file and kept serving an old fault. The harness now asks flagd after every change what it really
+  serves, and stops if that differs from the file ([D-613](DECISIONS.md)).
+- **The author wrote the scenarios and their labels.** 14 of the 17 were never used while writing the prompts, which
+  reduces this bias but does not remove it.
+- **The detector only sees errors.** A service that becomes slow without failing does not raise an alert.
+- **Not deployed.** Google Cloud needs a billing account, and setting one up was blocked by a payment problem. The
+  copilot is ready for Cloud Run: `deploy/gcp/deploy.sh up` deploys everything, and `deploy/gcp/deploy.sh plan` shows
+  every step without an account. It has never run against Google Cloud itself ([DEPLOYMENT.md](DEPLOYMENT.md)).
 
 ## Network note (college proxy)
 

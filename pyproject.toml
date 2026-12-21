@@ -1,6 +1,6 @@
 [project]
 name = "incident-response-copilot"
-version = "0.5.0"
+version = "0.6.0"
 description = "Multi-agent incident detection and diagnosis for microservices (OpenTelemetry Demo testbed)."
 requires-python = ">=3.11"
 dependencies = [
@@ -11,17 +11,20 @@ dependencies = [
   "pyyaml>=6.0",
   "sqlalchemy[asyncio]>=2.0,<3",
   "opentelemetry-exporter-otlp-proto-http>=1.30",
+  "fastapi>=0.135",          # web service (also an ADK dependency)
+  "uvicorn>=0.40",
 ]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.4,<9"]
+eval = ["matplotlib>=3.9"]
 
 [build-system]
 requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-include = ["copilot*", "detector*"]
+include = ["copilot*", "detector*", "service*"]
 
 [tool.setuptools.package-data]
 "copilot.prompts" = ["*.md"]

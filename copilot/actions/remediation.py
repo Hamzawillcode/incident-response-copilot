@@ -39,8 +39,8 @@ from typing import Any
 
 from copilot.tools import filters
 
-__all__ = ["DEMO_SERVICES", "RESTARTABLE_SERVICES", "ROLLBACK_SERVICES", "escalate_to_human", "restart_service",
-           "rollback_config"]
+__all__ = ["DEMO_SERVICES", "RESTARTABLE_SERVICES", "ROLLBACK_SERVICES", "atomic_write", "escalate_to_human",
+           "healthy_setting", "restart_service", "rollback_config", "settings_for_service", "settings_path"]
 
 ROOT = Path(__file__).resolve().parents[2]
 HEALTHY = "off"
@@ -228,6 +228,11 @@ def _do_rollback(service: str) -> dict[str, Any]:
                        "It takes effect within a few seconds; recovery shows in the metrics after a few minutes."}
 
 
+def settings_for_service(service: str) -> tuple[str, ...]:
+    """The settings a rollback of ``service`` restores (used by the evaluation to score proposed fixes)."""
+    return _SETTINGS_BY_SERVICE.get(service.strip().lower(), ())
+
+
 def healthy_setting(setting: dict[str, Any]) -> dict[str, Any]:
     """The setting with every variant it can return replaced by the healthy one ("off").
 
@@ -277,6 +282,9 @@ def _atomic_write(path: Path, text: str) -> None:
     if path.stat().st_mtime_ns <= old.st_mtime_ns:
         bumped = old.st_mtime_ns + 1_000_000_000
         os.utime(path, ns=(bumped, bumped))
+
+
+atomic_write = _atomic_write   # public name for the evaluation's fault injector
 
 
 def _backup(original: str, service: str) -> Path:
