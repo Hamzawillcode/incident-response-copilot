@@ -281,7 +281,7 @@ eval gate: <span class="o">PASS</span></pre>
 </ul>
 <p><b>The real run (20 December):</b> all 14 held-out scenarios, once for each of the five systems, 5.5 hours. No technical errors, no unsafe actions, settings file identical before and after. The team, the single agent and the single agent with knowledge each named the right root cause in 8 of 13 faults; both baselines in 1 of 13. All three LLM versions missed the same four faults, none of which causes errors. The run also found one more harness bug: a run cut off by the daily quota was saved as a wrong answer and never repeated. Fixed, with a test.</p>
 <p><b>A bug found after the run, by a practice incident:</b> flagd lost its watch on the settings file once (Docker Desktop on macOS) and kept serving the traffic flood, so the last scenario, "no fault", ran with a fault on. Every check had passed, because they all looked at the file, and the file was right. Now the harness asks flagd itself after every change what it serves, and stops if that differs. 4 new tests use a fake flagd that follows, lags, freezes or stops answering, and the no-fault scenario was run again on a calm shop, with the same answers.</p>
-<p><b>Result:</b> 698 unit tests pass for Weeks 0–5. The gate now has a baseline from this run, so a change that lowers accuracy fails CI.</p>
+<p><b>Result:</b> 698 unit tests pass for Weeks 0–5. The gate now has a baseline from this run, so a change that lowers accuracy fails CI. <b>CI on GitHub</b> runs all unit tests, the gate and an image build on every pull request. Its first run (21 December) passed; 2 tests that need the demo's own files are skipped there.</p>
 </section>
 
 <section>
@@ -299,7 +299,6 @@ eval gate: <span class="o">PASS</span></pre>
   <li><b>Repeated evaluation runs.</b> Each held-out fault ran once (free-tier quota), so the accuracy has a wide interval and small differences between the three LLM versions cannot be seen.</li>
   <li><b>Faults without errors:</b> the agents missed all four in the evaluation (high CPU, memory leak, slow route, traffic flood). This is a gap in the agents, found by testing, not a gap in the tests.</li>
   
-  <li><b>CI on GitHub</b> has not run yet, because Week 5 is not pushed.</li>
   <li><b>Detector version 2</b> (learned normal ranges, to catch slowdowns) is not built.</li>
 </ul>
 
